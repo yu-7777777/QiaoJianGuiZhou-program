@@ -290,21 +290,12 @@ with st.sidebar:
     st.caption("从山地通达性到县域内需")
     section = st.radio("系统导航", list(PAGES), key="section", label_visibility="collapsed")
 st.html('<span class="module-screen" aria-hidden="true"></span>')
-# Shared light visual system; each module has its own abstract landscape motif.
-from urllib.parse import quote
-motifs = {
-    "首页总览": ("#d9f2ff", "#75b9df", "M0 420L180 240 310 350 520 130 720 310 920 180 1200 390V700H0Z"),
-    "桥梁图鉴": ("#e3f5ff", "#8cc5e4", "M0 410Q300 90 600 410T1200 410 M0 430H1200 M180 430V190 M1020 430V190"),
-    "通道地图": ("#e3f5f5", "#8dc9df", "M0 450Q250 100 470 360T850 240T1200 420 M0 550Q350 250 650 500T1200 300"),
-    ECONOMY: ("#e7f6ed", "#a1cdd7", "M0 470L210 290 410 440 660 210 900 420 1200 280V700H0Z"),
-    "桥梁问答": ("#eaf4ff", "#a0c8ed", "M80 450L280 220 520 430 730 150 960 390 1150 200 M280 220L730 150 520 430 960 390"),
-    EVIDENCE: ("#eef8ff", "#a9cde4", "M0 500L200 420 400 460 600 260 800 330 1000 150 1200 210"),
-}
-pale, accent, path = motifs[section]
-svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700"><path d="{path}" fill="none" stroke="{accent}" stroke-width="3" opacity=".48"/><path d="{path}" transform="translate(0 28)" fill="none" stroke="{accent}" opacity=".25"/><g fill="{accent}" opacity=".35"><circle cx="280" cy="220" r="5"/><circle cx="730" cy="150" r="5"/><circle cx="960" cy="390" r="5"/></g></svg>'
+module_assets = {"首页总览":"qiao-mountain-city.png","桥梁图鉴":"qiao-bridge-design.png","通道地图":"qiao-transport-map.png",ECONOMY:"qiao-rural-bridge.png","桥梁问答":"qiao-ai-technology.png",EVIDENCE:"qiao-data-analysis.png"}
+module_image = ROOT / "static" / module_assets[section]
+module_background = b64encode(module_image.read_bytes()).decode("ascii") if module_image.is_file() else ""
 st.html("""
 <style>
-.stApp:has(.module-screen) [data-testid="stMain"]{background: url("data:image/svg+xml,__MOTIF__") center bottom/cover fixed,linear-gradient(150deg,__PALE__,#f4fbff 58%,__ACCENT__)!important;color:#103e60}
+.stApp:has(.module-screen) [data-testid="stMain"]{background: linear-gradient(180deg,rgba(15,65,100,.25),rgba(215,242,255,.20)),url("data:image/png;base64,__MODULE_IMAGE__") center center/cover fixed,#d9eff9!important;color:#103e60}
 .stApp:has(.module-screen) [data-testid="stMainBlockContainer"]{padding:1.8rem 1.6rem 1rem}
 .stApp:has(.module-screen) [data-testid="stSidebar"]{background:linear-gradient(155deg,#154e73,#277ca4 65%,#164f76)!important;border-right:1px solid #a0eaff}
 .stApp:has(.module-screen) [data-testid="stSidebar"] h1{font-family:SimSun,serif;color:#fff4d8;font-size:2.5rem}
@@ -319,11 +310,17 @@ st.html("""
 .stApp:has(.module-screen) [data-testid="stMetricValue"]{color:#007cab!important;font-weight:800}
 .stApp:has(.module-screen) [data-testid="stMain"] :is(button,[data-baseweb="select"]>div,[data-baseweb="input"],[data-baseweb="textarea"],input,textarea){background:#eaf7ff!important;color:#103e60!important;border-color:#8fc9e0!important}
 .stApp:has(.module-screen) [data-testid="stMain"] [data-testid="stVegaLiteChart"]{background:#eaf7ff;border-radius:12px;padding:.5rem}
+
+.stApp:has(.module-screen) [data-testid="stMain"] h1{color:white!important;text-shadow:0 2px 6px #164e73}
+.stApp:has(.module-screen) [data-testid="stMain"] [data-testid="stVerticalBlock"][style*="border"],.stApp:has(.module-screen) [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"]{background:linear-gradient(145deg,#f7fdff,#cceafa)!important;border:2px solid #e9fcff!important;box-shadow:0 0 12px #54d8f088;padding:1rem}
+.stApp:has(.module-screen) [data-testid="stMain"] [data-testid="stMetric"]{background:linear-gradient(145deg,#f3fcff,#c2e9f8)!important}
+.stApp:has(.module-screen) [data-testid="stMain"] [data-testid="stVegaLiteChart"]{background:#eaf7ff!important}
+.stApp:has(.module-screen) [data-testid="stMain"] [data-baseweb="select"] *{color:#103e60!important}
 .qiao-path{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .qiao-path span{flex:1;min-width:110px;text-align:center;padding:14px 8px;background:linear-gradient(120deg,#e9fbff,#9edff5);border:1px solid white;border-radius:8px;font-weight:800;color:#073b60}
 .qiao-path b{color:#159bc3;font-size:1.5rem}
 </style>
-""".replace("__MOTIF__", quote(svg,safe="")).replace("__PALE__",pale).replace("__ACCENT__",accent))
+""".replace("__MODULE_IMAGE__", module_background))
 
 
 if st.session_state.get("displayed_section") != section:
