@@ -59,6 +59,7 @@ def bridge_map():
     points = read_rows("bridge_points.csv")
     point_by_name = {row["name"]: row for row in points}
     engineering_by_name = {row["name"]: row for row in read_rows("bridge_details.csv")}
+    connections = {row["bridge"]: row for row in read_rows("bridge_connections.csv")}
     bridge_point_layer(points)
     left, right = st.columns([2, 1])
     with left:
@@ -70,6 +71,9 @@ def bridge_map():
         record = by_name[name]
         st.markdown(f"**{name}**")
         st.write(record["area"] + (f" · {record['highway']}" if record["highway"] else " · 通道字段待核验"))
+        connection = connections.get(name)
+        if connection and connection["counties"]:
+            st.caption("桥址及通道县域　" + connection["counties"].replace("|", " · "))
         details = engineering_by_name.get(name)
         if details:
             st.write(f"结构为{details['structure']} · 最大主跨 {details['span_m']} 米")
@@ -141,26 +145,85 @@ def bridge_map():
         ))
 
 
-def county_evidence():
-    st.subheader("已接入的县域公开数据")
-    observations = observed_workspace(DATA / "county_observations.csv")
-    if observations.empty:
-        st.info("请选择至少一个县域。")
+def travel_comparison(bridge):
+    comparisons = {row["bridge"]: row for row in read_rows("travel_comparisons.csv")}
+    with st.container(border=True):
+        st.subheader("通车前后 · 通达性")
+        record = comparisons.get(bridge)
+        if not record:
+            st.caption("该桥的同路段通车前后车程尚未收录。")
+            return
+        before, after = (int(record[field]) for field in ("before_minutes", "after_minutes"))
+        old, new, saving = st.columns(3)
+        old.metric("通车前", f"约 {before} 分钟")
+        new.metric("通车后", f"约 {after} 分钟")
+        saving.metric("单程用时变化", f"少约 {before-after} 分钟")
+        st.caption(f"{record['journey']}。数值采用同一报道的口径，跨谷路段和高速全通道分别解读。")
+        st.link_button(record["source_name"], record["url"])
+
+
+def county_comparison(observations, counties, opening):
+    if not opening:
+        st.caption("该桥通车年尚待核对，先展示公开年度观测。")
         return
-    st.caption("按来源公开口径摘录，用于描述性比较；来源版本可能包含统计修订。")
-    if observations["year"].nunique() > 1:
-        st.line_chart(observations, x="year", y="value", color="county")
-    else:
-        st.bar_chart(observations, x="county", y="value", color="county")
-    st.dataframe(observations, hide_index=True, column_config={
-        "county": "县域", "year": st.column_config.NumberColumn("年份", format="%d"),
-        "indicator": "指标", "value": "数值", "unit": "单位",
-        "publication": "资料名称", "url": st.column_config.LinkColumn("原始出处"),
-    })
-    st.download_button("导出县域观测 CSV", observations.to_csv(index=False).encode("utf-8-sig"),
-                       "县域公开观测.csv", "text/csv")
-    st.info("花江大桥于 2025 年 9 月通车。年度统计的 2025 年包含通车前月份，完整的通车后窗口仍待积累。")
-    analysis_export(observations)
+    rows = []
+    for name in counties:
+        data = observations[observations["county"] == name]
+        before = data[data["year"] < opening]
+        after = data[data["year"] > opening]
+        during = data[data["year"] == opening]
+        rows.append({
+            "县域": name,
+            "最近通车前年份": observation_label(before.iloc[-1]) if not before.empty else "待收录",
+            "通车当年": observation_label(during.iloc[-1]) if not during.empty else "待收录",
+            "最早通车后年份": observation_label(after.iloc[0]) if not after.empty else "待收录",
+        })
+    st.dataframe(rows, hide_index=True)
+    st.caption("同一指标，按来源年份摘录。通车当年单独列示。前后年度可能相隔多年，变化仅作描述。")
+
+
+def observation_label(row):
+    return f"{row['year']} 年 · {row['value']:,.2f} {row['unit']}"
+
+
+def county_evidence():
+    cases = {row["bridge"]: row for row in read_rows("bridge_connections.csv")}
+    bridge = st.selectbox("选择要观察的桥梁", list(cases),
+                          index=list(cases).index(st.session_state.chart_bridge)
+                          if st.session_state.get("chart_bridge") in cases else 0)
+    case = cases[bridge]
+    counties = case["counties"].split("|") if case["counties"] else []
+    opening = int(case["opening"]) if case["opening"] else None
+    with st.container(border=True):
+        st.subheader("这座桥连接哪里")
+        st.markdown(" **·** ".join(counties) if counties else "县域归属待核对")
+        st.write(case["scope"])
+        if opening:
+            st.caption(f"通车年　{opening}")
+        if case["source"]:
+            st.link_button("区位与通道出处", case["source"])
+    travel_comparison(bridge)
+    st.subheader("县域面板 · 公开年度观测")
+    st.caption("选择指标查看桥址及通道沿线县域。GDP 为现价；消费、旅游和居民收入保持来源定义。")
+    observations, analysis_data = observed_workspace(DATA / "county_observations.csv", counties)
+    if observations.empty:
+        st.info("当前桥梁和指标的县域观测尚未收齐，可在上方补充有出处的 CSV。")
+        return
+    with st.container(border=True):
+        county_comparison(observations, counties, opening)
+        if observations["year"].nunique() > 1:
+            st.line_chart(observations, x="year", y="value", color="county")
+        else:
+            st.bar_chart(observations, x="county", y="value", color="county")
+        with st.expander("每条数据的来源与口径"):
+            st.dataframe(observations, hide_index=True, column_config={
+                "county": "县域", "year": st.column_config.NumberColumn("年份", format="%d"),
+                "indicator": "指标", "value": "数值", "unit": "单位",
+                "publication": "资料名称", "url": st.column_config.LinkColumn("原始出处"),
+            })
+        st.download_button("导出当前县域观测", observations.to_csv(index=False).encode("utf-8-sig"),
+                           "县域公开观测.csv", "text/csv")
+    analysis_export(analysis_data, opening)
 
 
 def evidence_library():

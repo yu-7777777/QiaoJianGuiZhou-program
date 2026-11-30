@@ -67,14 +67,14 @@ def cohort_effects(data, opening):
     return result
 
 
-def analysis_export(observations):
+def analysis_export(observations, opening=None):
     with st.expander("配置县域面板与处理组"):
         st.caption("选定同一口径的指标和分组。请先核实可比县的同期交通投资与通车前趋势。")
         counties = sorted(observations["county"].unique())
         left, right = st.columns(2)
         with left:
             treated = st.multiselect("处理组县域", counties)
-            year = st.number_input("通车年", 1900, 2100, 2025)
+            year = st.number_input("通车年", 1900, 2100, opening or 2025)
         with right:
             controls = st.multiselect("可比县", counties)
             window = st.selectbox("前后年度窗口", [3, 4, 5], index=1)
@@ -95,7 +95,7 @@ def analysis_export(observations):
                            "县域研究面板.csv", "text/csv")
 
 
-def observed_workspace(path):
+def observed_workspace(path, focus_counties=None):
     frame = parse_observations(path)
     with st.expander("补充有出处的县域观测"):
         st.caption("文件在当前会话读取，用于本页分析，不会发送给 DeepSeek。")
@@ -112,11 +112,16 @@ def observed_workspace(path):
                 st.success(f"已在当前会话接入 {len(extra)} 条补充观测。")
             except (ValueError, UnicodeError) as error:
                 st.error(f"无法接入该文件。{error}")
-    indicator = st.selectbox("统计指标", frame["indicator"].unique())
+    focused = frame[frame["county"].isin(focus_counties)] if focus_counties is not None else frame
+    if focused.empty:
+        return focused, focused
+    indicator = st.selectbox("统计指标", focused["indicator"].unique())
+
     matching = frame[frame["indicator"] == indicator]
     units = matching["unit"].unique()
     unit = units[0] if len(units) == 1 else st.selectbox("单位", units)
     matching = matching[matching["unit"] == unit]
     counties = sorted(matching["county"].unique())
-    selected = st.multiselect("展示县域", counties, default=counties)
-    return matching[matching["county"].isin(selected)].sort_values(["county", "year"])
+    defaults = [county for county in counties if focus_counties is None or county in focus_counties]
+    selected = st.multiselect("展示县域", counties, default=defaults)
+    return matching[matching["county"].isin(selected)].sort_values(["county", "year"]), matching
