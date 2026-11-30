@@ -35,3 +35,15 @@ Streamlit 提供页面导航和首页指标，交互视图继续使用本地 Thr
 - `county-panel.js` 处理县域面板导入与估计。
 - `huajiang.glb` 是 Blender 生成的疏密比例与构件示意。页面内嵌相同模型以支持直接离线打开。
 - Three.js 与 Apache ECharts 的许可随仓库附带。
+
+## 在线地图和 DeepSeek
+
+Streamlit Cloud 中从应用的 Settings 或部署页面的 Advanced settings 管理 Secrets。配置使用以下名称：
+
+- `DEEPSEEK_API_KEY`。服务端问答使用该凭据，配置后由提交按钮触发。
+- `DEEPSEEK_MODEL`。可选，默认 `deepseek-flash`。
+- `AMAP_WEB_KEY`。可选。需在高德开放平台选择「Web 服务 API」类型，用于在服务端查询、去重并展示 POI。JS API 的 Key 与安全密钥适用于另一种接口。嵌入高德地图和地图查询链接可独立使用。
+
+运行时也可通过同名环境变量配置。问答仅传送主动提交的问题与公开资料摘要，应用对外部 API 请求实施进程级限流。POI 每次按所选区划检索首页，以高德收录为准。贵州全量桥梁覆盖仍依赖主管部门提供的带坐标桥梁台账。
+
+`data/county_observations.csv` 记录已接入的公开县域观测，适用于描述性比较。事件研究另用同口径县域面板，所需字段及分组见上文。`data/sources.csv` 记录每项经济或工程证据的用途和出处。

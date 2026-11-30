@@ -6,6 +6,8 @@ import re
 import streamlit as st
 from streamlit.components.v1 import html
 
+from public_views import ai_view, bridge_map, county_evidence, evidence_library
+
 ROOT = Path(__file__).resolve().parent
 PAGES = {
     "首页总览": (3, 820),
@@ -55,14 +57,14 @@ def render_page(index: int, height: int) -> None:
     html(document, height=height, scrolling=True, tab_index=0)
 
 
-st.set_page_config(page_title="桥见贵州", layout="wide")
+st.set_page_config(page_title="桥见贵州——从山地通达性到县域内需", layout="wide")
 st.sidebar.title("桥见贵州")
 section = st.sidebar.radio("系统导航", tuple(PAGES))
 st.sidebar.caption("贵州高校统计信息可视化大赛 · 内需扩容提质发展成果")
 
 if section == "首页总览":
-    st.title("桥见贵州")
-    st.caption("从山地通达性到县域内需")
+    st.title("桥见贵州——从山地通达性到县域内需")
+    st.caption("贵州高校统计信息可视化大赛 · 内需扩容提质发展成果")
     for column, (value, label) in zip(
         st.columns(3),
         [("6 座", "桥梁档案"), ("1,420 米", "花江峡谷大桥主跨"), ("24 条", "离线问答")],
@@ -71,6 +73,15 @@ if section == "首页总览":
         column.metric(label, value, border=True)
 else:
     st.title(section)
+
+native_views = {
+    "通道地图": bridge_map,
+    "经济账本": county_evidence,
+    "桥梁问答": ai_view,
+    "数据与结论": evidence_library,
+}
+if section in native_views:
+    native_views[section]()
 
 code, viewport_height = PAGES[section]
 render_page(code, viewport_height)
