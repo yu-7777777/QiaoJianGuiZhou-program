@@ -80,6 +80,13 @@
     }
   }
 
+  const models = [{group:bridge,materials,pickable,type:'suspension'}];
+  let active = models[0];
+  let activeIndex = 0;
+  const structureDialog = $('structureDialog');
+  const structurePart = $('structurePart');
+  const structureNote = $('structureNote');
+
   const riverLevel = -62.5;
   const cutZ = 8;
   const clip = new THREE.Plane(new THREE.Vector3(0,0,-1),cutZ);
@@ -118,7 +125,8 @@
   ground.setAttribute('color', new THREE.Float32BufferAttribute(shades,3));
   ground.computeVertexNormals();
   const landMaterial = new THREE.MeshStandardMaterial({vertexColors:true, roughness:1});
-  world.add(new THREE.Mesh(ground, landMaterial));
+  const landscape=new THREE.Mesh(ground, landMaterial);
+  world.add(landscape);
 
   let seed = 44289;
   function random() {
@@ -171,7 +179,9 @@
   }
   const riverMaterial = new THREE.MeshStandardMaterial({color:0x4d8991,roughness:.36,metalness:.14,
     bumpMap:waves,bumpScale:.29});
-  world.add(new THREE.Mesh(river, riverMaterial));
+  const water=new THREE.Mesh(river, riverMaterial);
+  world.add(water);
+  const environment=[landscape,water,trees];
 
   const section = new THREE.Group();
   world.add(section);
@@ -235,7 +245,13 @@
     Tower:'桥塔把主缆传来的竖向荷载传至基础。',
     Anchorage:'两岸锚碇抵抗主缆端部的拉力。',
   };
-  const loadPath = [['Road'],['Truss'],['Hangers'],['MainCable'],['Tower','Anchorage']];
+  const stayInfo = {...partInfo, MainCable:'斜拉索受拉，把桥面荷载直接传给桥塔。'};
+  const loadPaths = {
+    suspension:[['Road'],['Truss'],['Hangers'],['MainCable'],['Tower','Anchorage']],
+    stay:[['Road'],['Truss'],['MainCable'],['Tower']],
+  };
+  const partNames = {Road:'桥面',Truss:'加劲梁',Hangers:'吊索',MainCable:'主缆',Tower:'桥塔',Anchorage:'锚碇'};
+  const structureTitle = $('structureDialogTitle');
   const partOptions = [[],['MainCable','Hangers'],['Tower'],['Road','Truss']];
   const poses = [
     {az:-.28, el:.32, distance:211, x:0, y:-12},
@@ -251,9 +267,11 @@
   const pointers = new Map();
   let view, azimuth, elevation, distance, elapsed, stage, lastTime, moved, width=0, height=0;
   let touring=false;
+  let dirty=true;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function highlight(names) {
-    for (const [name, material] of Object.entries(materials)) {
+    dirty=true;
+    for (const [name, material] of Object.entries(active.materials)) {
       material.emissive.setHex(names.includes(name) ? 0xcb792e : 0);
     }
   }
@@ -270,19 +288,20 @@
     $('part').selectedIndex=0;
     highlight([]);
     section.visible=next===1;
+    vehicle.visible=next===3 || next===0;
     for(const material of [landMaterial,riverMaterial,canopyMaterial]) {
       material.clippingPlanes=section.visible ? [clip] : [];
       material.needsUpdate=true;
     }
-    dimensions.forEach(item=>$(item.id).hidden=!section.visible);
+    dimensions.forEach(item=>$(item.id).hidden=!section.visible || Boolean(current));
     views.forEach((button,index)=>{
       button.classList.toggle('on',index===next);
       button.setAttribute('aria-pressed',String(index===next));
     });
     hint.textContent=[
-      '拖动环绕 · 滚轮或双指缩放',
-      '地形剖面示意 · 标注采用通车报道值',
-      '点选桥塔、主缆、吊索或钢桁梁，查看它的作用',
+      current ? '桥型复原示意 · 拖动环绕 · 滚轮缩放' : '拖动环绕 · 滚轮或双指缩放',
+      current ? '地形剖面示意' : '地形剖面示意 · 标注采用通车报道值',
+      '点选桥塔、缆索或桥面，查看它的作用',
       '传力原理示意 · '+partInfo.Road,
     ][next];
     if (next===3 && !reducedMotion) moving=true;
@@ -291,12 +310,11 @@
 
   views.forEach((button,index)=>button.onclick=()=>choose(index));
   $('part').addEventListener('change',()=>{
-    if (current) return;
     const part=$('part').selectedIndex;
     if (view===3) choose(2);
     $('part').selectedIndex=part;
     highlight(partOptions[part]);
-    if(part) hint.textContent=partOptions[part].map(name=>partInfo[name]).join(' ');
+    if(part) hint.textContent=partOptions[part].filter(name=>active.materials[name]).map(name=>labels()[name]).join(' ');
   });
   function zoom(factor) {
     touring=false;
@@ -305,14 +323,71 @@
   $('zoomIn').onclick=()=>zoom(.82);
   $('zoomOut').onclick=()=>zoom(1.22);
   $('resetView').onclick=()=>choose(view);
+  function labels() {
+    return active.type==='stay' ? stayInfo : partInfo;
+  }
+  function selectPart(name) {
+    highlight(name ? [name] : []);
+    const text=name ? labels()[name] : '拖动旋转、滚轮缩放，也可以直接点选构件。';
+    hint.textContent=text;
+    if(structureDialog.open) {
+      structurePart.value=name;
+      structureNote.textContent=text;
+    }
+  }
+  structurePart.onchange=()=>selectPart(structurePart.value);
   window.syncHero=()=>{
-    canvas.hidden=Boolean(current);
-    $('scene').hidden=!current;
-    $('angles').hidden=Boolean(current);
-    $('heroZoom').hidden=Boolean(current);
-    $('photoOpen').hidden=Boolean(current);
-    dimensions.forEach(item=>$(item.id).hidden=Boolean(current)||view!==1);
-    if(current) hint.textContent='拖动旋转 · 三维结构示意';
+    if(activeIndex!==current) {
+      highlight([]);
+      active.group.visible=false;
+      if(!models[current]) {
+        models[current]=makeAtlasBridge(current);
+        world.add(models[current].group);
+      }
+      active=models[current];
+      activeIndex=current;
+      active.group.visible=true;
+      choose(0);
+    }
+    canvas.hidden=false;
+    canvas.setAttribute('aria-label',bridges[current][0]+'三维结构');
+    $('scene').hidden=true;
+    $('angles').hidden=structureDialog.open;
+    $('heroZoom').hidden=false;
+    $('photoOpen').hidden=Boolean(current)||structureDialog.open;
+    dimensions.forEach(item=>$(item.id).hidden=Boolean(current)||view!==1||structureDialog.open);
+  };
+  let previousView;
+  window.openStructureModel = button => {
+    previousView={view,moving,azimuth,elevation,distance,focus:focus.clone(),elapsed,touring};
+    structureTitle.textContent=bridges[current][0]+' · 桥体构造';
+    structurePart.replaceChildren(new Option('全桥视图',''));
+    Object.entries(partNames).forEach(([name,label])=>{
+      if(active.materials[name]) structurePart.add(new Option(label,name));
+    });
+    structureDialog.showModal();
+    $('structureDock').append(frame);
+    placeAppDialog(structureDialog);
+    moving=false;
+    choose(0);
+    azimuth=-.37;
+    elevation=.24;
+    distance=215;
+    focus.set(0,-7,0);
+    for(const mesh of environment) mesh.visible=false;
+    vehicle.visible=false;
+    selectPart('');
+    window.syncHero();
+    structureDialog.addEventListener('close',()=>{
+      for(const mesh of environment) mesh.visible=true;
+      $('atlasDock').append(frame);
+      choose(previousView.view);
+      ({moving,azimuth,elevation,distance,elapsed,touring}=previousView);
+      focus.copy(previousView.focus);
+      window.syncHero();
+      $('play').textContent=moving?'Ⅱ 暂停':'▶ 播放';
+      button.focus({preventScroll:true});
+    },{once:true});
   };
   canvas.addEventListener('pointerdown',event=>{
     if (!pointers.size) moved=0;
@@ -338,16 +413,13 @@
   });
   canvas.addEventListener('pointerup',event=>{
     pointers.delete(event.pointerId);
-    if(moved>7 || view!==2 || pointers.size) return;
+    if(moved>7 || (view!==2 && !structureDialog.open) || pointers.size) return;
     const rect=canvas.getBoundingClientRect();
     pickRay.setFromCamera({
       x:(event.clientX-rect.left)/rect.width*2-1, y:1-(event.clientY-rect.top)/rect.height*2,
     },camera);
-    const hit=pickRay.intersectObjects(pickable).find(item=>partInfo[item.object.name]);
-    if(hit) {
-      highlight([hit.object.name]);
-      hint.textContent=partInfo[hit.object.name];
-    }
+    const hit=pickRay.intersectObjects(active.pickable).find(item=>labels()[item.object.name]);
+    if(hit) selectPart(hit.object.name);
   });
   canvas.addEventListener('pointercancel',event=>pointers.delete(event.pointerId));
   canvas.addEventListener('wheel',event=>{
@@ -365,13 +437,14 @@
     requestAnimationFrame(draw);
     const step=lastTime===undefined ? 0 : Math.min(.05,(time-lastTime)/1000);
     lastTime=time;
-    if ((page!==0 && page!==3) || current || document.hidden || !canvas.clientHeight) return;
+    if ((page!==0 && page!==3) || document.hidden || !canvas.clientHeight) return;
     const w=canvas.clientWidth, h=canvas.clientHeight;
     if (w!==width || h!==height) {
       width=w;height=h;
       renderer.setSize(width,height,false);
       camera.aspect=width/height;
       camera.updateProjectionMatrix();
+      dirty=true;
     }
     if (moving) {
       elapsed+=step;
@@ -382,21 +455,26 @@
       }
     }
     if(view===3) {
+      const loadPath=loadPaths[active.type];
       const nextStage=Math.floor(elapsed/2.05)%loadPath.length;
       if(stage!==nextStage) {
         stage=nextStage;
         highlight(loadPath[stage]);
-        hint.textContent='传力原理示意 · '+loadPath[stage].map(name=>partInfo[name]).join(' ');
+        hint.textContent='传力原理示意 · '+loadPath[stage].map(name=>labels()[name]).join(' ');
       }
     }
     vehicle.position.x=view===2 ? 38+elapsed*4%24 : -99+elapsed*11%198;
     lookAt.lerp(focus,.085);
     const radius=distance*Math.max(1,(view===2 ? .82 : 1.58)/camera.aspect);
     cameraGoal.set(Math.sin(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.cos(azimuth)*Math.cos(elevation));
-    camera.position.lerp(cameraGoal.multiplyScalar(radius).add(lookAt),.075);
+    cameraGoal.multiplyScalar(radius).add(lookAt);
+    if(!dirty && !moving && camera.position.distanceToSquared(cameraGoal)<.0001 &&
+        lookAt.distanceToSquared(focus)<.0001) return;
+    dirty=false;
+    camera.position.lerp(cameraGoal,.075);
     camera.lookAt(lookAt);
     camera.updateMatrixWorld();
-    if(view===1) {
+    if(view===1 && !current) {
       for(const {id,label} of dimensions) {
         projected.copy(label).project(camera);
         $(id).style.left=`${(projected.x+1)*50}%`;

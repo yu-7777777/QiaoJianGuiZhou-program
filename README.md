@@ -17,8 +17,8 @@ Streamlit 在同一页提供顶部导航和首页指标，交互视图继续使�
 
 ## 演示顺序
 
-1. 首页可在同一屏切换花江峡谷全景、地貌剖面、构件近景和传力演示，也可打开实桥照片。通过首页下方按钮进入桥梁图鉴，比较另五座代表桥梁，并播放主跨排行时间轴。
-2. 通道地图使用九市州轮廓按通车年累计显示桥位。可在同一个地图区域切换高德在线底图。点击时间地图桥点或选择桥梁档案，在本页查看区位、县域、结构和已收录的通行变化。「查看桥址」在当前页面弹出高德小窗，关闭后保留地图状态。
+1. 首页可在同一屏切换花江峡谷全景、地貌剖面、构件近景和传力演示，也可打开实桥照片。通过首页下方按钮进入桥梁图鉴，在同一个 Three.js 查看器中比较另外五座代表桥梁，并播放主跨排行时间轴。旅程模块的「查看桥体构造」打开可点选构件的三维弹窗。
+2. 通道地图使用九市州轮廓按通车年累计显示 18 座桥位。全部桥位还包含 1 座年份待核对的桥，时间地图支持按市州筛选、滚轮缩放。可在同一个地图区域切换高德在线底图。点击时间地图桥点或选择桥梁档案，在本页查看区位、县域、结构和已收录的通行变化。「查看桥址」在当前页面弹出高德小窗，关闭后保留地图状态。
 3. 在「桥通县域」查看报道数据、四维雷达、分配效应、双重差分和事件研究，再用计算器调整车流及成本。情景图与公开数据分别标注。
 4. 在数据来源与发现查看统计口径及 Blender、SketchUp、Revit、Unity 的接入路径。离线问答收录 24 个问题。
 
@@ -34,7 +34,7 @@ Streamlit 在同一页提供顶部导航和首页指标，交互视图继续使�
 - `bridge-stats.js` 保存逐桥主跨出处及高德查询入口。
 - `county-panel.js` 处理县域面板导入与估计。
 - `huajiang.glb` 是 Blender 生成的疏密比例与构件示意。页面内嵌相同模型以支持直接离线打开。
-- 首页实拍为 Glabb 的 [Huajiang Canyon Bridge2](https://commons.wikimedia.org/wiki/File:Huajiang_Canyon_Bridge2.JPG)，按 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 授权缩放展示。模型外观参考新华社通车图集和中国钢结构协会公开工程资料，剖面为示意，图中高度和主跨采用通车报道口径。
+- 首页实拍为 Glabb 的 [Huajiang Canyon Bridge2](https://commons.wikimedia.org/wiki/File:Huajiang_Canyon_Bridge2.JPG)，按 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 授权缩放展示。花江模型外观参考新华社通车图集和中国钢结构协会公开工程资料，剖面为示意，图中高度和主跨采用通车报道口径。其余五座使用程序化结构复原，塔型、缆系和梁体按桥型区分，颜色及地形为示意。
 - 九市州轮廓来自 [DataV.GeoAtlas](https://datav.aliyun.com/portal/school/atlas/area_selector) 的 520000 市州级数据，项目展示用。高德视图直接使用[官方嵌入页](https://developer.amap.com/api/uri-api/guide/embedded-map/search-result)。
 - Three.js 与 Apache ECharts 的许可随仓库附带。
 
@@ -45,6 +45,7 @@ Streamlit Cloud 中从应用的 Settings 或部署页面的 Advanced settings �
 - `DEEPSEEK_API_KEY`。服务端问答使用该凭据，配置后由提交按钮触发。
 - `DEEPSEEK_MODEL`。可选，默认 `deepseek-flash`。
 - `BRAVE_SEARCH_API_KEY`。可选，用户勾选「同时检索公开网页」时调用。
+- `AMAP_JSAPI_KEY` 和 `AMAP_SERVICE_HOST`。可选，分别为高德 Web JS API 公钥和按高德文档部署的 HTTPS `/_AMapService` 安全代理地址。两项就绪后，高德地图和桥址小窗支持直接滚轮缩放。安全密钥保留在代理端。缺少配置时继续使用高德官方嵌入页，嵌入页的 Ctrl 缩放规则由高德控制。
 - `AMAP_WEB_KEY`。可选。需在高德开放平台选择「Web 服务 API」类型，用于在服务端查询、去重并展示 POI。JS API 的 Key 与安全密钥适用于另一种接口。嵌入高德地图和地图查询链接可独立使用。
 
 运行时也可通过同名环境变量配置。问答仅传送主动提交的问题与公开资料摘要，应用对外部 API 请求实施进程级限流。POI 按所选区划分页检索，以高德收录为准。坐标名录 `data/bridge_points.csv` 保存公开资料的 WGS84 参考点及出处；高德标注入口显式指定坐标系。贵州全量桥梁覆盖仍依赖主管部门提供的带坐标桥梁台账。

@@ -33,5 +33,20 @@ function animate(duration,step,done){const start=performance.now();function tick
 function reset(){cancelAnimationFrame(frame);phase='ready';mix.disabled=false;$('ride').disabled=false;$('ride').textContent='出发';scene.classList.remove('chart');$('chartSettings').hidden=true;$('roadSettings').hidden=false;$('traveller').style.display='';$('restart').hidden=true;$('journeyTitle').textContent='跟一趟车，过峡谷。';$('journeyNote').textContent='拖动滑块比较同一起讫点的两条路线，再出发。路线为概念示意。';road()}
 $('ride').onclick=()=>{if(phase!=='ready')return;phase='riding';mix.disabled=true;$('ride').disabled=true;$('ride').textContent='行驶中';$('restart').hidden=false;animate(3000,car,()=>{scene.classList.add('chart');$('traveller').style.display='none';$('journeyTitle').textContent='车到了，游客留下了吗？';graph();$('roadSettings').hidden=true;$('chartSettings').hidden=false;animate(720,p=>trace(t=>altitude(t)*(1-p)+232*p),()=>phase='chart')})};
 $('restart').onclick=reset;$('region').onchange=$('scenario').onchange=graph;
-$('inspectBridge').onclick=()=>{selectBridge(0);if(window.heroReady)document.querySelector('[data-shot="1"]').click();$('atlas').scrollIntoView({behavior:'smooth'})};road();
+$('inspectBridge').onclick=event=>{
+  const button=event.currentTarget;
+  if(window.openStructureModel) {
+    openStructureModel(button);
+  } else {
+    const dialog=$('structureDialog');
+    const photo=$('bridgePhoto').querySelector('img').cloneNode();
+    $('structureDock').replaceChildren(photo);
+    $('structurePart').hidden=true;
+    $('structurePartLabel').hidden=true;
+    $('structureNote').textContent='当前浏览器无法使用 WebGL，现显示花江峡谷大桥实桥影像。';
+    dialog.showModal();
+    placeAppDialog(dialog);
+    dialog.addEventListener('close',()=>button.focus({preventScroll:true}),{once:true});
+  }
+};road();
 })();

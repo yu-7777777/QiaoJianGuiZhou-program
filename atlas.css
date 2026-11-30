@@ -135,3 +135,19 @@ main{padding-bottom:30px}main>.panel,#journey,#types{border:1px solid #36545c;bo
   .atlas-heading {gap:8px}
   .atlas-heading #tripLink {font-size:.81rem}
 }
+
+.type-diagram {margin:15px 0 12px;padding:12px 15px;border:1px solid #42636a;border-radius:10px;background:#132a32}
+.type-diagram h4 {margin:0 0 8px;color:#b9ddda;font-size:.9rem}
+#typePath {display:flex;align-items:center;flex-wrap:wrap;gap:5px;list-style:none;margin:0;padding:0}
+#typePath li {display:flex;align-items:center;gap:5px;font-size:.89rem;color:#d8efe9}
+#typePath li:not(:last-child)::after {content:"→";color:#91dfcc;margin-inline:3px}
+.type-facts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.type-facts div,#typeExampleList article {border:1px solid #42636a;border-radius:10px;padding:11px 13px}
+.type-facts dt,#typeExampleList strong {font-size:.85rem;color:#a2e5d5;letter-spacing:0}
+.type-facts dd {font-size:.91rem;color:#d1e3df;margin:5px 0 0}
+#types #typeExample {margin:0;background:#91dfcc;color:#153337}
+#typeExampleList {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 14px 14px}
+#typeExampleList h3 {font:700 1.07rem system-ui;margin:0 0 5px}
+#typeExampleList p {margin:6px 0;color:#c7ded7;font-size:.89rem}
+#typeExampleList a {font-size:.82rem;color:#9ce8d7}
+@media(max-width:650px){.type-facts,#typeExampleList{grid-template-columns:1fr}}

@@ -1,7 +1,9 @@
 .bridge-location {
   box-sizing:border-box;
   width:min(690px,calc(100% - 24px));
-  max-height:calc(100% - 20px);
+  position:fixed;inset:var(--dialog-top,4vh) 0 auto;
+  margin:0 auto;
+  max-height:var(--dialog-height,calc(100% - 20px));
   padding:0;
   overflow:auto;
   border:1px solid #4b7279;
@@ -22,8 +24,8 @@
   border:1px solid #537179;border-radius:8px;background:#193942;color:#e6f4f0;font-size:1.4rem;
 }
 .bridge-location__header button:hover {background:#a4ead8;color:#162f34}
-.bridge-location iframe {
-  display:block;width:100%;height:clamp(180px,42vh,390px);border:0;
+.bridge-location iframe,.bridge-location .amap-direct {
+  display:block;width:100%;height:clamp(105px,calc(var(--dialog-height, 550px) - 214px),350px);border:0;
   background:#203b42;
 }
 .bridge-location dl {
@@ -33,3 +35,18 @@
 .bridge-location dt {color:#a7c4c1;font-size:.75rem}
 .bridge-location dd {margin:2px 0 0;font-size:.88rem;overflow-wrap:anywhere}
 .bridge-location .bridge-location__note {margin:0;padding:8px 16px 13px;color:#a7c4c1;font-size:.76rem}
+
+.amap-direct[hidden],.bridge-location [hidden] {display:none!important}
+.amap-bridge-label {color:#10323a;font:600 12px system-ui}
+.structure-dialog {width:min(900px,calc(100% - 24px))}
+#structureDock {background:#172f39}
+#structureDock .frame {border-radius:0;background:radial-gradient(ellipse at 45% 38%,#486270,#192e38 76%)}
+#structureDock canvas,#structureDock #hero,#structureDock img {
+  display:block;width:100%;height:clamp(135px,calc(var(--dialog-height, 565px) - 175px),430px);
+  object-fit:cover;
+}
+#structureDock .hint,#structureDock .caption,#structureDock .tools {display:none}
+.structure-notes {padding:8px 16px 14px}
+.structure-notes label {margin:0 0 5px}
+.structure-notes select {border-radius:6px;padding:4px 10px}
+.structure-notes p {font-size:.9rem;color:#c0ded6}

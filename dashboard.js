@@ -6,20 +6,86 @@
   });
   $('tripLink').onclick = () => $('journey').scrollIntoView({behavior:'smooth'});
   const types = [
-    ['悬索桥','桥面由吊索挂在主缆上，主缆跨过塔顶并锚固于两岸。常见工序为架设主缆、安装吊索、分段吊装加劲梁。',0],
-    ['斜拉桥','斜拉索将主梁的荷载直接传给桥塔。常用分节悬臂架设，逐段张拉索力、调整标高后合龙。',5],
-    ['拱桥','拱肋以受压为主，将竖向荷载及水平推力传给两岸拱座。峡谷中可采用缆索吊装，分段拼装后合龙。'],
-    ['梁桥','梁体通过弯曲跨越墩台之间的距离。现场可用预制梁架设，连续梁也可用挂篮分节浇筑。']
+    {
+      name:'悬索桥', parts:'主缆、吊索、桥塔、锚碇、加劲梁',
+      path:['桥面','加劲梁','吊索','主缆','桥塔与锚碇'],
+      construction:'先建桥塔和锚碇，再架设主缆、安装吊索，最后分节吊装加劲梁并合龙。',
+      terrain:'适合深谷、大河等不易在跨中设墩的长跨越。两岸需具备可靠的锚固条件。',
+      examples:[
+        ['花江峡谷大桥','关岭—贞丰',1420,'钢桁加劲梁由吊索悬挂在两根主缆下方。',report],
+        ['坝陵河大桥','安顺关岭',1088,'大跨钢桁梁悬索桥，跨越坝陵河峡谷。','https://nyj.guizhou.gov.cn/nyxgc/201704/t20170427_27677801.html'],
+        ['牂牁江特大桥','水城—晴隆一带',1080,'钢桁梁悬索桥，位于纳晴高速。','https://www.gggg.cn/xwzx/jtyw/20230523/20230523_659872.shtml'],
+        ['峰林特大桥','黔西南兴义',550,'钢混叠合梁悬索桥，跨越马岭河峡谷。','https://www.gggg.cn/xwzx/jtyw/20240410/20240410_317792.shtml'],
+      ],
+    },
+    {
+      name:'斜拉桥', parts:'桥塔、斜拉索、主梁、桥塔基础',
+      path:['桥面','主梁','斜拉索','桥塔','基础'],
+      construction:'桥塔先施工，梁段常由桥塔向两侧对称悬臂架设。逐段张拉斜拉索、调整标高后合龙。',
+      terrain:'适合较长跨径的山谷或河道。塔位需有可靠的基础条件，跨中可以少设或不设墩。',
+      examples:[
+        ['北盘江第一桥','贵州水城—云南宣威',720,'杭瑞高速双塔斜拉桥，跨越北盘江。','https://jt.guizhou.gov.cn/xwzx1/tzgg_5948486/202203/P020220315528184076840.pdf'],
+        ['鸭池河大桥','黔西—清镇',800,'双塔斜拉体系承托钢桁梁，位于贵黔高速。','https://www.hbjmrh.gov.cn/2019/yw/rgdt/qydt/20800.htm'],
+        ['平塘特大桥','黔南平塘',550,'三塔斜拉桥，中塔把桥面分成两个大跨。','https://wap.sasac.gov.cn/n2588025/n2588119/c13376164/content.html'],
+      ],
+    },
+    {
+      name:'拱桥', parts:'主拱肋、拱座、拱上立柱或吊杆、桥面',
+      path:['桥面','立柱或吊杆','主拱肋','两岸拱座'],
+      construction:'峡谷中的大跨拱肋可分节缆索吊装，用临时扣索定位。主拱合龙后，再安装拱上构件与桥面。',
+      terrain:'两岸岩体稳固、谷底不便设墩时，拱座可利用岸坡承担拱肋传来的竖向力和水平推力。',
+      examples:[
+        ['乌江江界河大桥','黔南瓮安',330,'混凝土拱桥，跨越乌江。','https://en.wikipedia.org/wiki/Jiangjiehe_Bridge'],
+        ['白水河特大桥','纳雍—织金',340,'上承式钢管拱桥，桥面位于主拱上方。','https://www.gggg.cn/xwzx/jtyw/20230523/20230523_659872.shtml'],
+        ['沪昆高铁北盘江特大桥','关岭—晴隆',445,'上承式劲性骨架钢筋混凝土拱桥，承载高速铁路。','https://civil.swjtu.edu.cn/info/1152/15954.htm'],
+      ],
+    },
+    {
+      name:'梁桥', parts:'主梁、桥墩、桥台、支座或墩梁连接',
+      path:['桥面','主梁','桥墩与桥台','基础'],
+      construction:'短跨可预制梁段后架设。大跨连续梁和连续刚构常用挂篮逐节悬浇，再进行跨中合龙。',
+      terrain:'可通过多跨布置跨越河谷。连续刚构把部分墩与梁连成整体，也可用于有高墩的深谷。',
+      examples:[
+        ['六广河大桥','修文—黔西',240,'贵毕公路连续箱梁跨越六广河。','https://en.wikipedia.org/wiki/Liuguanghe_Bridge'],
+        ['六枝特大桥','六枝特区',320,'预应力混凝土空腹式连续刚构，属于梁式体系。','https://www.cggc.cn/art/2025/10/1/art_7370_2528608.html'],
+      ],
+    },
   ];
-  $('typeText').innerHTML = '<span></span> <button id="typeExample">查看代表桥梁</button>';
+
+  const examples=$('typeExamples');
+  const exampleButton=$('typeExample');
+  let activeType;
   function showType(index) {
-    const [label, explanation, bridge] = types[index];
-    $('typeText').firstElementChild.textContent = explanation;
-    $('typeExample').hidden = bridge === undefined;
-    $('typeExample').onclick = () => {selectBridge(bridge);$('atlas').scrollIntoView({block:'start'});};
-    [...$('typeButtons').children].forEach((button,i) => button.classList.toggle('on',i===index));
+    activeType=types[index];
+    $('typeText').querySelector('[data-type-parts]').textContent=activeType.parts;
+    $('typeText').querySelector('[data-type-building]').textContent=activeType.construction;
+    $('typeText').querySelector('[data-type-site]').textContent=activeType.terrain;
+    $('typePath').replaceChildren(...activeType.path.map(part=>{
+      const item=document.createElement('li');
+      item.textContent=part;
+      return item;
+    }));
+    [...$('typeButtons').children].forEach((button,i)=>{
+      button.classList.toggle('on',i===index);
+      button.setAttribute('aria-pressed',String(i===index));
+    });
   }
-  buttons('typeButtons',types.map(type=>type[0]),showType);
+  exampleButton.onclick=()=>{
+    examples.querySelector('h2').textContent=activeType.name+' · 代表桥梁';
+    $('typeExampleList').replaceChildren(...activeType.examples.map(([name,area,span,details,source])=>{
+      const card=document.createElement('article');
+      card.innerHTML='<h3></h3><strong></strong><p></p><a target="_blank" rel="noopener noreferrer">资料出处</a>';
+      card.querySelector('h3').textContent=name;
+      card.querySelector('strong').textContent=area+' · 主跨 '+span.toLocaleString('zh-CN')+' 米';
+      card.querySelector('p').textContent=details;
+      card.querySelector('a').href=source;
+      return card;
+    }));
+    examples.showModal();
+    placeAppDialog(examples);
+  };
+  examples.addEventListener('close',()=>exampleButton.focus({preventScroll:true}));
+  buttons('typeButtons',types.map(type=>type.name),showType);
   showType(0);
 
   const directions = [

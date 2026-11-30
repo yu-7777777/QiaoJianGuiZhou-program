@@ -9,22 +9,27 @@
 body{margin:0;background:#101e25;color:#e8f5f1;font:15px/1.5 system-ui,sans-serif}
 button,input,select{font:inherit}button,select{cursor:pointer}
 .atlas{border:1px solid #365760;border-radius:18px;overflow:hidden;background:#142832}
-.controls{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid #355760}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:9px 12px;padding:12px 18px;border-bottom:1px solid #355760}
 .modes{display:flex;gap:4px}
 button,select{color:#dbefea;background:#173640;border:1px solid #3b616b;border-radius:7px;padding:.43rem .72rem}
 button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border-color:#93e4d2}
 .year{font-size:29px;color:#9cebd8;font-weight:750;font-variant-numeric:tabular-nums}
 .controls input{flex:1;min-width:54px;accent-color:#8bf2d6}
 #count{min-width:4.85em;color:#b4cacd}
-#map{height:clamp(325px,59vh,484px);position:relative;display:grid;place-items:center;
+#map{height:clamp(295px,78vh,438px);position:relative;display:grid;place-items:center;
  background:radial-gradient(ellipse at 50% 45%,#1f444a,#10262f 71%);overflow:hidden}
-#stage{position:relative}
+#stage{position:relative;transform-origin:center center}
+#map{cursor:grab}
+#map:active{cursor:grabbing}
+.pin.pending{background:#183840;border-color:#e3c98a;margin-left:12px;margin-top:10px}
+#areaFilter{max-width:8rem}
+#allPositions{white-space:nowrap}
 #province,#pinLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #province path{fill:#235359;stroke:#619592;stroke-width:.85;vector-effect:non-scaling-stroke}
 #province path:nth-child(2n){fill:#254d55}
 #province text{fill:#afd1cb;opacity:.75;font-size:13px;text-anchor:middle;dominant-baseline:middle}
 .map-label{position:absolute;top:12px;right:15px;color:#b7d1cc;font-size:12px;text-align:right;pointer-events:none}
-.pin{position:absolute;transform:translate(-50%,-50%);padding:0;color:#fff;background:#8cf1d3;border:2px solid #142f34;
+.pin{position:absolute;transform:translate(-50%,-50%) scale(var(--pin-scale,1));padding:0;color:#fff;background:#8cf1d3;border:2px solid #142f34;
  width:14px;height:14px;border-radius:50%;z-index:1;box-shadow:0 0 0 1px #6eaf9f;pointer-events:auto}
 .pin span{position:absolute;left:13px;top:-6px;padding:1px 4px;color:#f2fbf9;background:#102a31f2;border-radius:4px;white-space:nowrap;font-size:11px;pointer-events:none}
 .pin[data-side="left"] span{left:auto;right:13px}
@@ -33,7 +38,7 @@ button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border
 .pin:hover,.pin:focus-visible,.pin[aria-pressed="true"]{z-index:3;background:#ffc981;box-shadow:0 0 0 3px #ffc98166}
 .pin.new{border-color:#ffe0a6;background:#ef9950;animation:appear .65s ease-out}
 @keyframes appear{from{box-shadow:0 0 0 13px #ffc98166}to{box-shadow:0 0 0 1px #5aa991}}
-#amapView{width:100%;height:clamp(325px,59vh,484px);display:block;border:0;background:#dce5df}
+#amapView,#amapDirect{width:100%;height:clamp(295px,78vh,438px);display:block;border:0;background:#dce5df}
 .map-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(248px,23%);align-items:stretch}
 .details{display:flex;flex-direction:column;gap:13px;padding:15px 16px;border-left:1px solid #355760;background:#162e37}
 #mapDetail{border-top:1px solid #3b5d65;padding-top:12px}
@@ -50,7 +55,8 @@ button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border
 [hidden]{display:none!important}
 @media(max-width:730px){
 .controls{flex-wrap:wrap;padding:8px 11px;gap:6px 10px}
-.modes{width:100%}.year{font-size:24px}
+.modes{width:100%}.year{font-size:22px}
+#map,#amapView,#amapDirect{height:330px}
 .map-layout{grid-template-columns:1fr}
 .details{padding:10px;border-left:0;border-top:1px solid #355760;gap:7px}
 #mapDetail{padding-top:7px}
@@ -71,6 +77,8 @@ button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border
     <input aria-label="通车年份" type="range" id="years" step="1">
     <output id="count" for="years"></output>
     <button type="button" id="play">播放年份</button>
+    <select id="areaFilter" aria-label="按市州筛选"><option value="">全省市州</option></select>
+    <button type="button" id="allPositions" aria-pressed="false">全部桥位</button>
   </div>
   <div class="map-layout">
   <div id="map" aria-label="贵州全省桥梁通车地图">
@@ -78,8 +86,9 @@ button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border
       <svg id="province" viewBox="0 0 670 540" aria-hidden="true"></svg>
       <div id="pinLayer"></div>
     </div>
-    <span class="map-label">贵州省 · 北 ↑<br>九个市州</span>
+    <span class="map-label">贵州省 · 北 ↑<br>滚轮缩放 · 拖动平移</span>
   </div>
+  <div id="amapDirect" hidden></div>
   <iframe id="amapView" title="高德地图在线嵌入" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
   <div class="details">
     <label id="catalogWrap">查桥梁档案<select id="catalog"></select></label>
@@ -99,6 +108,7 @@ button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border
   </div>
 </section>
 <p class="foot" id="mapFoot">通车年份和坐标齐备的桥梁随年份累计显示。轮廓用于项目展示。
+  「全部桥位」中，空心点的通车年份待核对。
   <a href="https://datav.aliyun.com/portal/school/atlas/area_selector" target="_blank" rel="noopener noreferrer">区划来源</a>
 </p>
 <p class="foot" id="amapFoot" hidden>选择桥梁档案可切换高德搜索地点。若高德要求验证，仍可切回通车时间地图查看本地桥梁资料。</p>
@@ -107,7 +117,10 @@ button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border
 <script>
 const byId = id => document.getElementById(id);
 const {bridges, prefectures, overview} = JSON.parse(byId('timeline-data').textContent);
-const dated = bridges.filter(bridge => bridge.year && bridge.latitude !== undefined);
+const positioned = bridges.filter(bridge=>Number.isFinite(bridge.latitude));
+const dated = positioned.filter(bridge=>bridge.year);
+const areaFilter = byId('areaFilter'), allPositions = byId('allPositions');
+const direct=byId('amapDirect');
 const map = byId('map'), years = byId('years'), play = byId('play');
 const catalog = byId('catalog'), stage = byId('stage'), province = byId('province');
 const pins = new Map();
@@ -129,6 +142,7 @@ for (const district of prefectures) {
   label.setAttribute('y',y(district.center[1])-8);
   label.textContent=district.name;
   province.append(label);
+  areaFilter.add(new Option(district.name,district.name));
 }
 function fitMap(){
   const scale=Math.min(map.clientWidth/mapWidth,map.clientHeight/mapHeight);
@@ -138,6 +152,38 @@ function fitMap(){
   }
 }
 new ResizeObserver(fitMap).observe(map);
+let zoom=1, shiftX=0, shiftY=0, drag;
+function transformStage() {
+  stage.style.transform='translate('+shiftX+'px,'+shiftY+'px) scale('+zoom+')';
+  map.querySelectorAll('.pin').forEach(pin=>pin.style.setProperty('--pin-scale',String(1/zoom)));
+}
+map.addEventListener('wheel',event=>{
+  event.preventDefault();
+  const next=Math.min(4,Math.max(1,zoom*Math.exp(-event.deltaY*.0015)));
+  const rect=map.getBoundingClientRect();
+  const x=event.clientX-rect.left-rect.width/2, y=event.clientY-rect.top-rect.height/2;
+  if(next===1) {
+    shiftX=shiftY=0;
+  } else {
+    shiftX=x+(shiftX-x)*next/zoom;
+    shiftY=y+(shiftY-y)*next/zoom;
+  }
+  zoom=next;
+  transformStage();
+},{passive:false});
+map.addEventListener('pointerdown',event=>{
+  if(zoom===1 || event.target.closest('button') || event.button!==0) return;
+  drag=[event.clientX,event.clientY];
+  map.setPointerCapture(event.pointerId);
+});
+map.addEventListener('pointermove',event=>{
+  if(!drag) return;
+  shiftX+=event.clientX-drag[0];
+  shiftY+=event.clientY-drag[1];
+  drag=[event.clientX,event.clientY];
+  transformStage();
+});
+map.addEventListener('lostpointercapture',()=>drag=null);
 const first = Math.min(...dated.map(bridge => bridge.year));
 const last = Math.max(...dated.map(bridge => bridge.year));
 years.min = first;
@@ -147,17 +193,26 @@ let selection = bridges[0];
 let timer = null;
 let online = false;
 let selectedOnline = false;
+let showAll = false;
+let liveMap;
+let onlineSequence=0;
+function inRegion(bridge) {
+  return !areaFilter.value || bridge.prefectures?.includes(areaFilter.value);
+}
+function pointsAt(year) {
+  return positioned.filter(bridge=>inRegion(bridge) && (showAll || bridge.year && bridge.year<=year));
+}
 
 for (const bridge of bridges) {
   catalog.add(new Option(bridge.name,bridge.name));
-  if (!dated.includes(bridge)) continue;
+  if (!positioned.includes(bridge)) continue;
   const pin = document.createElement('button'), label = document.createElement('span');
   pin.type = 'button';
-  pin.className = 'pin';
+  pin.className = bridge.year ? 'pin' : 'pin pending';
   pin.dataset.side = bridge.labelSide;
   pin.style.left = x(bridge.longitude)/mapWidth*100+'%';
   pin.style.top = y(bridge.latitude)/mapHeight*100+'%';
-  pin.setAttribute('aria-label',bridge.name+'，'+bridge.year+' 年通车');
+  pin.setAttribute('aria-label',bridge.name+'，'+(bridge.year ? bridge.year+' 年通车' : '通车年份待核对'));
   label.textContent = bridge.name;
   pin.append(label);
   pin.onclick = () => {selection = bridge;selectedOnline = true;stop();render();};
@@ -171,11 +226,11 @@ function link(id,url) {
 }
 function render() {
   const year = Number(years.value);
-  const visible = dated.filter(bridge => bridge.year<=year);
+  const visible = pointsAt(year);
   byId('yearLabel').textContent = String(year);
-  byId('count').textContent = '累计 '+visible.length+' 座';
+  byId('count').textContent = (showAll?'已标注 ':'累计 ')+visible.length+' 座';
   for (const [bridge,pin] of pins) {
-    pin.hidden = bridge.year>year;
+    pin.hidden = !visible.includes(bridge);
     pin.classList.toggle('new',bridge.year===year);
     pin.setAttribute('aria-pressed',String(bridge===selection));
   }
@@ -191,7 +246,7 @@ function render() {
   link('record',selection.record);
   link('engineering',selection.engineeringSource);
   const embed=selectedOnline ? selection.embed : overview;
-  if (online && byId('amapView').src!==embed) byId('amapView').src=embed;
+  if (online && !byId('amapView').hidden && byId('amapView').src!==embed) byId('amapView').src=embed;
 }
 byId('amap').onclick = event => {
   stop();
@@ -201,7 +256,15 @@ catalog.onchange = () => {
   selection = bridges.find(bridge=>bridge.name===catalog.value);
   stop();
   selectedOnline = true;
-  if (!online && pins.has(selection) && selection.year>Number(years.value)) years.value=selection.year;
+  if(!online) {
+    if(!inRegion(selection)) areaFilter.value='';
+    if(selection.year>Number(years.value)) years.value=selection.year;
+    if(pins.has(selection) && !selection.year) setAll(true);
+  } else if (liveMap && Number.isFinite(selection.longitude)) {
+    window.AMap.convertFrom([selection.longitude,selection.latitude],'gps',(status,result)=>{
+      if(status==='complete' && liveMap) liveMap.setZoomAndCenter(14,result.locations[0]);
+    });
+  }
   render();
 };
 function stop() {
@@ -211,11 +274,28 @@ function stop() {
 }
 function followYear() {
   const year = Number(years.value);
-  const visible = dated.filter(bridge=>bridge.year<=year);
+  const visible = pointsAt(year).filter(bridge=>bridge.year && bridge.year<=year);
   const newest = visible.reduce((prev,bridge)=>!prev || bridge.year>=prev.year ? bridge : prev,null);
-  if (newest && (newest.year===year || selection.year>year || !pins.has(selection))) selection=newest;
+  if (newest && (newest.year===year || !visible.includes(selection))) selection=newest;
   render();
 }
+function setAll(next) {
+  showAll=next;
+  allPositions.setAttribute('aria-pressed',String(next));
+  years.disabled=next;
+  play.disabled=next;
+}
+allPositions.onclick = () => {
+  stop();
+  setAll(!showAll);
+  if(showAll) render(); else followYear();
+};
+areaFilter.onchange = () => {
+  stop();
+  const filtered=pointsAt(Number(years.value));
+  if(filtered.length && !filtered.includes(selection)) selection=filtered[0];
+  render();
+};
 play.onclick = () => {
   if(timer!==null) {stop();return;}
   if(Number(years.value)===last) {years.value=first;followYear();}
@@ -227,13 +307,37 @@ play.onclick = () => {
   },700);
 };
 years.oninput = () => {stop();followYear();};
-function selectMode(next) {
+async function selectMode(next) {
   stop();
   online=next;
+  const seq=++onlineSequence;
   byId('historyMode').setAttribute('aria-pressed',String(!online));
   byId('amapMode').setAttribute('aria-pressed',String(online));
-  for(const id of ['map','mapFoot','yearLabel','years','count','play']) byId(id).hidden=online;
-  for(const id of ['amapView','amapFoot']) byId(id).hidden=!online;
+  for(const id of ['map','mapFoot','yearLabel','years','count','play','areaFilter','allPositions']) byId(id).hidden=online;
+  byId('amapFoot').hidden=!online;
+  if(!online) {
+    byId('amapView').hidden=true;
+    direct.hidden=true;
+    liveMap?.destroy();
+    liveMap=null;
+    render();
+    return;
+  }
+  const useSdk=Boolean(window.bridgeAmapConfig?.key && window.bridgeAmapConfig?.serviceHost);
+  direct.hidden=!useSdk;
+  byId('amapView').hidden=useSdk;
+  if(useSdk) {
+    const result=await mountBridgeMap(direct,null,positioned);
+    if(seq!==onlineSequence) {
+      result?.destroy();
+      return;
+    }
+    liveMap=result;
+    if(!result) {
+      direct.hidden=true;
+      byId('amapView').hidden=false;
+    }
+  }
   render();
 }
 byId('historyMode').onclick=()=>selectMode(false);

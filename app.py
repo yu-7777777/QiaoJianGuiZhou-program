@@ -7,7 +7,7 @@ import re
 import streamlit as st
 from streamlit.components.v1 import html
 
-from public_views import ai_view, bridge_map, county_evidence, evidence_library, read_rows
+from public_views import ai_view, amap_config_script, bridge_map, county_evidence, evidence_library, read_rows
 
 TITLE = "桥见贵州——从山地通达性到县域内需"
 ECONOMY = "桥通县域"
@@ -83,9 +83,10 @@ def load_visualizations(revision: tuple[int, ...]) -> str:
 
 def render_page(index: int, height: int) -> None:
     home = index == 3
+    points = {row["name"]: row for row in read_rows("bridge_points.csv")}
     document = load_visualizations(asset_revision()).replace(
         "</html>",
-        f"<script>openView({index});</script></html>",
+        amap_config_script(points) + f"<script>openView({index});</script></html>",
     )
     if home:
         document = document.replace("<main>", '<main class="home-visual">', 1)
@@ -123,11 +124,27 @@ st.html("""
 .home-lead strong {color:#a4ecdc;margin-right:.55em}
 [data-testid="stVerticalBlockBorderWrapper"] {border-color:#36545c;border-radius:14px}
 .section-lead {color:#b8d0d0;line-height:1.75;max-width:62rem;margin:.15rem 0 1.25rem}
-.contest-track {color:#8de2d2;font-size:.83rem;letter-spacing:.09em;margin:0}
+.contest-track {
+    color:#a5ebdd;font-size:.83rem;line-height:1.5;letter-spacing:.045em;margin:0;
+    padding:.27rem 0 .08rem;min-height:1.5em;
+}
+.st-key-module_advance {width:min(100%,35rem);margin:0 auto}
+.st-key-module_advance button {
+    width:100%;min-height:3rem;border-radius:12px;border-color:#527f83;
+    background:#1b3a43;color:#e3f6ef;font-weight:650;
+}
+.st-key-module_advance button:hover,.st-key-module_advance button:focus-visible {
+    background:#a1e7d6;color:#123036;border-color:#a1e7d6;
+}
+.stApp:has(.home-screen) .st-key-module_advance button {min-height:2.35rem}
+@media(max-width:760px) {
+    .st-key-channel_map iframe {height:695px!important}
+    .contest-track {font-size:.72rem;letter-spacing:0}
+}
 .stApp:has(.home-screen) [data-testid="stHeader"] {background:transparent;pointer-events:none}
 .stApp:has(.home-screen) [data-testid="stMain"] {height:100dvh;overflow:hidden}
 .stApp:has(.home-screen) [data-testid="stMainBlockContainer"] {
-    width:100%;max-width:none;height:100%;padding:clamp(.6rem,2.3vh,1.6rem) clamp(.7rem,2.8vw,3rem);
+    width:100%;max-width:none;height:100%;padding:clamp(2.1rem,5.1vh,3.05rem) clamp(.7rem,2.8vw,3rem) clamp(.6rem,2vh,1.2rem);
 }
 .stApp:has(.home-screen) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {
     height:100%;gap:clamp(.3rem,1.3vh,1rem);
@@ -179,8 +196,14 @@ def go_to_next(target):
 
 pages = list(PAGES)
 next_page = pages[(pages.index(section) + 1) % len(pages)]
-_, advance = st.columns([1, 1], vertical_alignment="center")
-with advance:
-    with st.container(horizontal=True, horizontal_alignment="right"):
-        st.button("返回首页 ↗" if next_page == pages[0] else f"下一模块 · {next_page} →",
-                  on_click=go_to_next, args=(next_page,), type="secondary", key="advance")
+NEXT_LABELS = {
+    "桥梁图鉴": "下一步 · 查看桥梁结构 →",
+    "通道地图": "下一步 · 查看贵州桥梁分布 →",
+    ECONOMY: "下一步 · 看桥梁如何影响县域 →",
+    "桥梁问答": "下一步 · 查看桥梁问答 →",
+    EVIDENCE: "下一步 · 查阅数据来源与发现 →",
+    "首页总览": "返回首页 ↑",
+}
+with st.container(key="module_advance"):
+    st.button(NEXT_LABELS[next_page], on_click=go_to_next, args=(next_page,),
+              type="secondary", key="advance", width="stretch")

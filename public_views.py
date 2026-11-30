@@ -3,6 +3,7 @@
 import csv
 import json
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pandas as pd
 import requests
@@ -26,11 +27,29 @@ def read_csv(path, modified_at):
         return list(csv.DictReader(source))
 
 
+def amap_config_script(points):
+    key = str(setting("AMAP_JSAPI_KEY")).strip()
+    host = str(setting("AMAP_SERVICE_HOST")).strip()
+    address = urlparse(host)
+    if not key or address.scheme != "https" or not address.hostname or not address.path.endswith("/_AMapService"):
+        return ""
+    config = {
+        "key": key,
+        "serviceHost": host,
+        "coordinates": {name: {"latitude": float(point["latitude"]), "longitude": float(point["longitude"])}
+                        for name, point in points.items()},
+    }
+    return "<script>window.bridgeAmapConfig=" + json.dumps(config).replace("<", r"\u003c") + ";</script>"
+
+
 def bridge_timeline(catalog, points, connections, engineering, comparisons):
     label_sides = {
         "北盘江第一桥": "right", "花江峡谷大桥": "left", "关兴公路北盘江大桥": "down",
         "六广河大桥": "down", "息黔高速六广河特大桥": "left",
         "金烽乌江大桥": "up", "乌江江界河大桥": "left", "平塘特大桥": "right",
+        "六枝特大桥": "up", "牂牁江特大桥": "left", "阿志河大桥": "down",
+        "乌蒙山特大桥": "up", "白水河特大桥": "up", "峰林特大桥": "left",
+
     }
     center = {"lng": "106.7", "lat": "26.6", "platform": "pc", "src": "qiaojian-guizhou"}
     embed_endpoint = "https://www.amap.com/ssr/embed/search"
@@ -58,6 +77,7 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
             entry.update(
                 latitude=float(point["latitude"]), longitude=float(point["longitude"]),
                 coordinate_source=point["coordinate_source"],
+                prefectures=point["prefectures"].split("|"),
             )
         entries.append(entry)
     if not any(entry["year"] and "latitude" in entry for entry in entries):
@@ -74,8 +94,10 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
     style = (root / "bridge-location.css").read_text(encoding="utf-8")
     script = (root / "bridge-location.js").read_text(encoding="utf-8")
     template = template.replace('<link rel="stylesheet" href="bridge-location.css">', f"<style>{style}</style>")
-    template = template.replace('<script src="bridge-location.js"></script>', f"<script>{script}</script>")
-    html(template.replace("__BRIDGE_DATA__", payload), height=730, scrolling=True, tab_index=0)
+    template = template.replace('<script src="bridge-location.js"></script>',
+                                amap_config_script(points) + f"<script>{script}</script>")
+    with st.container(key="channel_map"):
+        html(template.replace("__BRIDGE_DATA__", payload), height=557, scrolling=True, tab_index=0)
 
 
 def bridge_map():
@@ -88,7 +110,6 @@ def bridge_map():
     bridge_timeline(catalog, points, connections, engineering, comparisons)
     api_key = setting("AMAP_WEB_KEY")
     if not api_key:
-        st.caption("高德底图可在上方打开。扩展区域 POI 查询需要服务端 Web 服务 Key。")
         return
     with st.form("amap_places"):
         region_label = st.selectbox("高德检索区域", list(DISTRICTS))
