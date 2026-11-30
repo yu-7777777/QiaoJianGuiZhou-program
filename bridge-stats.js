@@ -35,7 +35,7 @@
   function renderRank() {
     const cutoff = year.valueAsNumber;
     const listed = entries.filter(entry=>entry.year<=cutoff).sort((a,b)=>b.span-a.span);
-    $('yearSummary').textContent = '截至 '+cutoff+' 年 · 六桥中已通车 '+listed.length+' 座';
+    $('yearSummary').textContent = '截至 '+cutoff+' 年 · 六桥中已通车 '+listed.length+' 座 · 主跨按同一标尺排列，每格 500 米';
     rank.replaceChildren();
     for (const entry of listed) {
       const li = document.createElement('li');
@@ -44,22 +44,14 @@
       button.innerHTML = '<span class="rankName"></span><span class="rankTrack" aria-hidden="true"><i></i></span><span class="rankSpan"></span>';
       button.querySelector('.rankName').textContent = entry.name+' · '+entry.date;
       button.querySelector('.rankSpan').textContent = number.format(entry.span)+' 米';
-      const length=entry.span/maxSpan*375, towers=entry.index===5?[0,length/2,length]:[0,length];
-      const stay=[1,2,5].includes(entry.index);
-      let lines='';
-      for(let j=0;j<towers.length;j++){
-        const x=towers[j];
-        lines+='M'+x+' 28V5';
-        if(j===towers.length-1)continue;
-        const end=towers[j+1],step=(end-x)/12;
-        if(!stay)lines+='M'+x+' 5Q'+((x+end)/2)+' 39 '+end+' 5';
-        for(let k=1;k<12;k++){
-          const t=k/12,anchor=k<6?x:end;
-          lines+=stay?'M'+anchor+' 6L'+(x+k*step)+' 25':'M'+(x+k*step)+' '+(5+68*t*(1-t))+'V25';
-        }
-      }
-      const track=button.querySelector('.rankTrack');track.className='spanElevation';
-      track.innerHTML='<svg viewBox="-2 0 390 36" aria-hidden="true"><path d="M0 25h'+length+'l7 -4h-'+length+'Z" fill="#a9e3d1"/><path d="M0 25h'+length+'v4H0Z" fill="#478b88"/><path d="'+lines+'" fill="none" stroke="#f4d8a4" stroke-width="1.15"/></svg>';
+      const track=button.querySelector('.rankTrack');
+      track.className='spanRuler';
+      const position=listed.indexOf(entry);
+      const previous=listed[position-1];
+      track.innerHTML='<i style="width:'+entry.span/1500*100+'%"></i>';
+      const detail=document.createElement('small');
+      detail.textContent=previous?'较上一名短 '+number.format(previous.span-entry.span)+' 米':'当年入列桥梁中最长';
+      button.querySelector('.rankSpan').append(detail);
       button.onclick = () => {
         selectBridge(entry.index);
         $('atlas').scrollIntoView({block:'start',behavior:'smooth'});

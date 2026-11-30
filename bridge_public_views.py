@@ -384,13 +384,14 @@ def travel_comparison(record):
         st.subheader("通车前后车程对比", anchor="county-travel")
         before, after = (int(record[field]) for field in ("before_minutes", "after_minutes"))
         st.markdown(f"**同一起点出发，跨谷单程少用约 {before-after} 分钟。**")
-        arcs = []
-        for i,(minutes,label,color) in enumerate([(before,"峡谷绕行","#386666"),(after,"桥面直达","#bf581d")]):
-            x=92+i*180
-            arcs.append(f'<circle cx="{x}" cy="88" r="56" fill="none" stroke="#d9e5df" stroke-width="9"/>'
-                f'<circle cx="{x}" cy="88" r="56" fill="none" stroke="{color}" stroke-width="9" pathLength="100" stroke-dasharray="{minutes/max(before,after)*100} 100" transform="rotate(-90 {x} 88)"/>'
-                f'<text x="{x}" y="95" font-size="32">{minutes}</text><text x="{x}" y="118" font-size="14">分钟</text><text x="{x}" y="170">{label}</text>')
-        chart_image("".join(arcs),360,184,"通车前后同尺度时间表盘")
+        departure=st.slider("假设同一时刻出发（整点）",0,23,8,key="compare_departure")
+        def clock_label(minutes):
+            total=departure*60+minutes
+            day=total//1440
+            return (f"+{day}天 " if day else "")+f"{total//60%24:02d}:{total%60:02d}"
+        st.html(f'<div class="arrival-board"><small>模拟出发　{clock_label(0)}</small>'
+                f'<div><span>沿旧路绕行</span><b>{clock_label(before)}</b><em>约 {before} 分钟</em></div>'
+                f'<div><span>从桥面直达</span><b>{clock_label(after)}</b><em>约 {after} 分钟</em></div></div>')
         st.caption(f"{record['journey']}。数值采用同一报道的口径。")
         st.link_button(record["source_name"], record["url"])
 
@@ -426,13 +427,15 @@ def flower_county_snapshot(frame, related, opening):
         ordered=actual.sort_values("value")
         low,high=ordered.iloc[0],ordered.iloc[-1]
         st.markdown(f"**两岸接待量相差 {high.value-low.value:,.2f} 万人次。**")
-        dots=[]
-        for i,row in enumerate([low,high]):
-            x=100+i*200
-            radius=52*(row.value/max(high.value,1))**.5
-            dots.append(f'<circle cx="{x}" cy="85" r="{radius}" fill="{["#d0e4df","#a1d3c5"][i]}" stroke="#36756c"/>'
-                f'<text x="{x}" y="92" font-size="20">{row.value:,.2f}</text><text x="{x}" y="163">{escape(str(row.county))}</text>')
-        chart_image("".join(dots),400,184,"两岸游客接待量，圆面积对应万人次")
+        tiles=[]
+        unit_size=10
+        for row in (high,low):
+            cells=[]
+            for idx in range(int((high.value+unit_size-1)//unit_size)+1):
+                fill=max(0,min(100,(row.value/unit_size-idx)*100))
+                cells.append(f'<i style="--fill:{fill:.2f}%"></i>')
+            tiles.append(f'<section><b>{escape(str(row.county))}</b>　{row.value:,.2f} 万人次<div class="visit-tiles">{"".join(cells)}</div></section>')
+        st.html('<div class="visit-ledger">'+"".join(tiles)+'<small>每个完整色格代表 10 万人次，末格按实际余量填充。</small></div>')
         values = "，".join(f"{row.county} {row.value:,.2f} 万人次" for row in actual.itertuples())
         st.caption(f"{values}。这是通车前的县域对照，各地数值按公开资料原口径列示。")
         st.caption("数据出处　" + " · ".join(f"[{row.county}]({row.url})" for row in actual.itertuples()))
