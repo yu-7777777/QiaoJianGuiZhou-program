@@ -384,14 +384,17 @@ def travel_comparison(record):
         st.subheader("通车前后车程对比", anchor="county-travel")
         before, after = (int(record[field]) for field in ("before_minutes", "after_minutes"))
         st.markdown(f"**同一起点出发，跨谷单程少用约 {before-after} 分钟。**")
-        departure=st.slider("假设同一时刻出发（整点）",0,23,8,key="compare_departure")
-        def clock_label(minutes):
-            total=departure*60+minutes
-            day=total//1440
-            return (f"+{day}天 " if day else "")+f"{total//60%24:02d}:{total%60:02d}"
-        st.html(f'<div class="arrival-board"><small>模拟出发　{clock_label(0)}</small>'
-                f'<div><span>沿旧路绕行</span><b>{clock_label(before)}</b><em>约 {before} 分钟</em></div>'
-                f'<div><span>从桥面直达</span><b>{clock_label(after)}</b><em>约 {after} 分钟</em></div></div>')
+        limit=max(before,after,1)
+        elapsed=st.slider("从出发起经过几分钟？",0,limit,min(after,limit),key="compare_elapsed")
+        roads=[]
+        for minutes,label,tone in [(before,"旧路绕行","#875233"),(after,"桥面直达","#116c62")]:
+            progress=min(1,elapsed/max(1,minutes))
+            state="已抵达" if elapsed>=minutes else f"还需 {minutes-elapsed} 分钟"
+            roads.append(f'<section><b>{label}</b>　全程约 {minutes} 分钟'
+                f'<div class="ride-track"><i style="width:{progress*100:.3f}%;background:{tone}"></i></div>'
+                f'<small>起点</small><strong>{state}</strong></section>')
+        st.html('<div class="ride-replay">'+"".join(roads)+'</div>')
+        st.caption("线路等长，圆点按已用时间占全程的比例移动，表示时间进度。")
         st.caption(f"{record['journey']}。数值采用同一报道的口径。")
         st.link_button(record["source_name"], record["url"])
 
@@ -596,15 +599,18 @@ def county_evidence():
             year = st.selectbox("比较年份", common_years, index=len(common_years) - 1, key=f"{key}_cross_year")
             county_bar_chart(current[current["year"] == year], unit, height=235)
         elif current["year"].nunique() > 1:
-            cells=alt.Chart(current).encode(
-                x=alt.X("year:O",title="观测年份",axis=alt.Axis(labelAngle=0)),
-                y=alt.Y("county:N",title=None),
+            timeline=current.sort_values(["county","year"]).copy()
+            timeline["segment"]=timeline.groupby("county")["year"].transform(lambda years: years.diff().ne(1).cumsum())
+            base=alt.Chart(timeline).encode(
+                x=alt.X("year:O",title="观测年份",scale=alt.Scale(domain=list(range(int(timeline.year.min()),int(timeline.year.max())+1))),axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("value:Q",title=unit,scale=alt.Scale(zero=False)),
                 tooltip=["county:N","year:O",alt.Tooltip("value:Q",title=unit,format=",.2f")])
-            matrix=cells.mark_rect(stroke="white",strokeWidth=3).encode(color=alt.Color(
-                "value:Q",title=unit,scale=alt.Scale(range=["#edf5ef","#83c4b6"]),legend=None))
-            labels=cells.mark_text(fontSize=17,color="#123b3a").encode(text=alt.Text("value:Q",format=",.2f"))
-            render_chart((matrix+labels).properties(height=max(110,58*current["county"].nunique())))
-            st.caption("逐年观测矩阵 · 同一指标下，颜色越深数值越大。空白表示缺少该年观测。")
+            series=(base.mark_line(color="#247368",strokeWidth=3).encode(detail="segment:N")+
+                    base.mark_point(filled=True,size=120,color="#17665b")+
+                    base.mark_text(dy=-13,fontSize=16,color="#143e3c").encode(text=alt.Text("value:Q",format=",.2f")))
+            render_chart(series.properties(height=115,width="container").facet(row=alt.Row("county:N",title=None,
+                header=alt.Header(labelAngle=0,labelFontSize=16,labelColor="#173e43"))))
+            st.caption("各县共用纵轴刻度；圆点代表实际观测，仅连接相邻年份。单个圆点表示只有一年数据。")
         else:
             county_bar_chart(current, unit, height=235)
         county_comparison(current, opening)
