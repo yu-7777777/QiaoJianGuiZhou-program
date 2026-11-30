@@ -4,10 +4,12 @@ import csv
 from pathlib import Path
 
 import pandas as pd
+import pydeck as pdk
 import requests
 import streamlit as st
 from streamlit.components.v1 import iframe
 
+from county_workspace import analysis_export, observed_workspace
 from integrations import DISTRICTS, ask_deepseek, provider_link, search_bridges, setting
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -19,14 +21,48 @@ def read_rows(file):
         return list(csv.DictReader(source))
 
 
+def bridge_point_layer(points):
+    locations = pd.DataFrame(points).astype({"latitude": float, "longitude": float})
+    with st.expander(f"已收录坐标 · {len(locations)} 座", expanded=True):
+        st.caption("公开资料 WGS84 参考点。点击点位查看档案，详细底图由高德提供。")
+        layer = pdk.Layer(
+            "ScatterplotLayer",
+            locations,
+            id="bridge-centers",
+            get_position="[longitude, latitude]",
+            get_fill_color=[113, 222, 203, 220],
+            get_line_color=[231, 255, 246],
+            radius_min_pixels=7,
+            radius_max_pixels=14,
+            pickable=True,
+            auto_highlight=True,
+        )
+        picked = st.pydeck_chart(
+            pdk.Deck(
+                layers=[layer], initial_view_state=pdk.ViewState(latitude=26.65, longitude=105.95, zoom=6.7),
+                map_style=None, tooltip={"text":"{name}"},
+            ),
+            height=370, on_select="rerun", selection_mode="single-object", key="bridge_points",
+        )
+        selected = picked.selection.objects.get("bridge-centers", [])
+        name = selected[0]["name"] if selected else None
+        if name and name != st.session_state.get("last_bridge_point"):
+            st.session_state.chart_bridge = name
+        st.session_state.last_bridge_point = name
+
+
 def bridge_map():
     st.subheader("贵州大桥地图")
     st.caption("高德在线地图与地点搜索。POI 按高德收录及查询范围返回，名录会扩充，覆盖率待交通桥梁台账核验。")
     catalog = read_rows("bridge_catalog.csv")
     by_name = {row["name"]: row for row in catalog}
+    points = read_rows("bridge_points.csv")
+    point_by_name = {row["name"]: row for row in points}
+    engineering_by_name = {row["name"]: row for row in read_rows("bridge_details.csv")}
+    bridge_point_layer(points)
     left, right = st.columns([2, 1])
     with left:
-        name = st.selectbox("桥梁名录", list(by_name))
+        name = st.selectbox(f"桥梁名录 · {len(catalog)} 座", list(by_name), key="chart_bridge")
     with right:
         region_label = st.selectbox("高德检索区域", list(DISTRICTS))
     district = DISTRICTS[region_label]
@@ -34,7 +70,20 @@ def bridge_map():
         record = by_name[name]
         st.markdown(f"**{name}**")
         st.write(record["area"] + (f" · {record['highway']}" if record["highway"] else " · 通道字段待核验"))
-        st.link_button("打开高德查看位置和周边", provider_link(
+        details = engineering_by_name.get(name)
+        if details:
+            st.write(f"结构为{details['structure']} · 最大主跨 {details['span_m']} 米")
+            st.link_button("工程资料", details["engineering_source"])
+        point = point_by_name.get(name)
+        if point:
+            st.caption(f"WGS84 参考坐标　{point['latitude']}°N · {point['longitude']}°E")
+            st.link_button("坐标出处", point["coordinate_source"])
+            st.link_button("在高德标注桥梁位置", provider_link(
+                "https://uri.amap.com/marker",
+                position=f"{point['longitude']},{point['latitude']}", name=name,
+                coordinate="wgs84", callnative=0,
+            ))
+        st.link_button("按桥名在高德查看及核对周边", provider_link(
             "https://uri.amap.com/search", keyword=name, view="map", callnative=0,
         ))
         show_area = st.toggle("查看所选区域内的多座大桥", value=True)
@@ -47,13 +96,15 @@ def bridge_map():
         ), height=510)
     api_key = setting("AMAP_WEB_KEY")
     if not api_key:
+        st.caption("高德嵌入地图可用。扩展区域 POI 查询待配置服务端 Web 服务 Key。")
         return
     with st.form("amap_places"):
         keyword = st.text_input("检索更多桥梁并查看地址", "大桥", max_chars=50)
+        pages = st.selectbox("每市州查询页数", [1, 2, 3], help="每页最多返回 25 条；搜索可能只返回部分桥梁。")
         submitted = st.form_submit_button("查询高德 POI")
     if submitted and keyword.strip():
         with st.spinner("正在查询高德地点"):
-            st.session_state.bridge_pois = search_bridges(keyword.strip(), district, api_key)
+            st.session_state.bridge_pois = search_bridges(keyword.strip(), district, api_key, pages)
     if "bridge_pois" in st.session_state:
         pois, warnings = st.session_state.bridge_pois
         if warnings:
@@ -61,10 +112,27 @@ def bridge_map():
         if not pois:
             st.info("本次查询未返回带坐标的桥梁。")
             return
+        st.caption(f"本次检索返回 {len(pois)} 个高德桥梁地点。可点表中任一行打开详情。")
+        table = pd.DataFrame(pois)
+        selection = st.dataframe(
+            table, column_order=["name", "city", "district", "location"], hide_index=True,
+            column_config={"name": "桥梁", "city": "城市", "district": "区县", "location": "高德坐标"},
+            on_select="rerun", selection_mode="single-row", key="poi_rows",
+        )
         selected = st.selectbox(
-            f"本次检索返回 {len(pois)} 个桥梁地点", pois,
+            "桥梁详情", pois,
+            index=selection.selection.rows[0] if selection.selection.rows and selection.selection.rows[0] < len(pois) else 0,
             format_func=lambda poi: f"{poi['name']} · {poi['city']} {poi['district']}",
         )
+        for start in range(0, len(pois), 10):
+            batch = pois[start:start+10]
+            with st.expander(f"高德多点图 · 第 {start//10+1} 组（{len(batch)} 座）"):
+                st.link_button("在高德查看这组桥梁点位", provider_link(
+                    "https://uri.amap.com/marker", markers="|".join(poi["id"] for poi in batch),
+                    src="桥见贵州", callnative=0,
+                ))
+        st.markdown(f"**{selected['name']}**")
+        st.caption("位置坐标（GCJ-02） "+selected["location"])
         address = selected["address"]
         st.write(address if isinstance(address, str) and address else "高德未提供详细地址。")
         st.link_button("查看高德坐标标注", provider_link(
@@ -75,10 +143,10 @@ def bridge_map():
 
 def county_evidence():
     st.subheader("已接入的县域公开数据")
-    rows = read_rows("county_observations.csv")
-    frame = pd.DataFrame(rows).astype({"year": int, "value": float})
-    indicator = st.selectbox("统计指标", frame["indicator"].unique())
-    observations = frame[frame["indicator"] == indicator]
+    observations = observed_workspace(DATA / "county_observations.csv")
+    if observations.empty:
+        st.info("请选择至少一个县域。")
+        return
     st.caption("按来源公开口径摘录，用于描述性比较；来源版本可能包含统计修订。")
     if observations["year"].nunique() > 1:
         st.line_chart(observations, x="year", y="value", color="county")
@@ -91,7 +159,8 @@ def county_evidence():
     })
     st.download_button("导出县域观测 CSV", observations.to_csv(index=False).encode("utf-8-sig"),
                        "县域公开观测.csv", "text/csv")
-    st.info("花江大桥于 2025 年通车。现有公开观测不足以构成通车后完整窗口，正式差分请在下方导入同口径处理组与可比县面板。")
+    st.info("花江大桥于 2025 年 9 月通车。年度统计的 2025 年包含通车前月份，完整的通车后窗口仍待积累。")
+    analysis_export(observations)
 
 
 def evidence_library():
@@ -104,7 +173,7 @@ def evidence_library():
 
 def ai_view():
     st.subheader("DeepSeek 资料问答")
-    st.caption("仅将你主动提交的问题和系统公开资料发往 DeepSeek。县域上传文件保留在浏览器。")
+    st.caption("仅将你主动提交的问题和系统公开资料发往 DeepSeek。县域文件不发送给 DeepSeek。")
     key = setting("DEEPSEEK_API_KEY")
     if not key:
         st.info("在线问答待配置服务端密钥。下方可使用离线知识库。")

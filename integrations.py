@@ -31,36 +31,46 @@ def provider_link(endpoint, **params):
     return f"{endpoint}?{urlencode(params)}"
 
 
+def query_page(keyword, code, page, key):
+    response = requests.get(
+        "https://restapi.amap.com/v5/place/text",
+        params={"key": key, "keywords": keyword, "region": code,
+                "city_limit": "true", "page_size": 25, "page_num": page},
+        timeout=(3, 5),
+    )
+    response.raise_for_status()
+    return response.json()
+
+
 @st.cache_data(ttl=1800, show_spinner=False, max_entries=64)
-def search_bridges(keyword, region, _key):
+def search_bridges(keyword, region, key, max_pages=1):
     regions = [region] if region != "520000" else list(DISTRICTS.values())[1:]
     pois = {}
-    warnings = []
+    warnings = set()
     for code in regions:
-        try:
-            response = requests.get(
-                "https://restapi.amap.com/v5/place/text",
-                params={"key": _key, "keywords": keyword, "region": code,
-                        "city_limit": "true", "page_size": 25, "page_num": 1},
-                timeout=(3, 5),
-            )
-            response.raise_for_status()
-            payload = response.json()
+        for page in range(1, max_pages+1):
+            try:
+                payload = query_page(keyword, code, page, key)
+            except (requests.RequestException, ValueError):
+                warnings.add("网络或返回格式异常")
+                break
             if payload.get("status") != "1":
-                warnings.append(payload.get("infocode", "未知"))
-                if payload.get("infocode") in {"10001", "10002", "10004", "10007", "10009"}:
-                    break
-                continue
-            for poi in payload.get("pois", []):
+                info = str(payload.get("infocode", ""))
+                warnings.add(info if info.isdigit() else "接口返回异常")
+                if info in {"10001", "10002", "10004", "10007", "10009", "10012", "10013"}:
+                    return [], sorted(warnings)
+                break
+            results = payload.get("pois") or []
+            for poi in results:
                 location = poi.get("location")
-                name = poi.get("name", "")
-                if poi.get("id") and isinstance(location, str) and location.count(",")==1 and "桥" in name:
+                name = poi.get("name") or ""
+                if poi.get("id") and isinstance(location, str) and location.count(",") == 1 and "桥" in name:
                     pois[poi["id"]] = {"name": name, "location": location, "id": poi["id"],
                                         "address": poi.get("address"), "city": poi.get("cityname"),
                                         "district": poi.get("adname")}
-        except (requests.RequestException, ValueError):
-            warnings.append("网络或返回格式异常")
-    return sorted(pois.values(), key=lambda poi: (str(poi["city"]), poi["name"])), sorted(set(warnings))
+            if len(results) < 25:
+                break
+    return sorted(pois.values(), key=lambda poi: (str(poi["city"]), poi["name"])), sorted(warnings)
 
 
 @st.cache_resource
