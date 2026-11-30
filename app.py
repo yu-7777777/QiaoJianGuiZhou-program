@@ -127,12 +127,12 @@ if not st.session_state.get("entered_system", False):
     .qiao-welcome .qiao-motion {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;overflow:hidden}
     .qiao-intro,.qiao-stats {position:relative;z-index:1}
     @media(prefers-reduced-motion:reduce){.qiao-welcome .qiao-motion{display:none}}
-    .qiao-welcome h1 {font-family:"Noto Serif SC","Noto Serif CJK SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;font-size:clamp(1.8rem,3.5vw,3.8rem);line-height:1.12;margin:0;padding:0;color:#fff;font-weight:900;letter-spacing:.045em;text-shadow:0 2px 4px #10242d,0 4px 16px #10242d}
+    .qiao-welcome h1 {font-family:"Noto Serif SC","Noto Serif CJK SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;font-size:clamp(.85rem,3.3vw,3.8rem);white-space:nowrap;line-height:1.12;margin:0;padding:0;color:#fff;font-weight:900;letter-spacing:.045em;text-shadow:0 2px 4px #10242d,0 4px 16px #10242d}
     .qiao-brand {display:block;font-size:1.22em;letter-spacing:.14em}
     .qiao-subtitle {display:block;font-size:.57em;letter-spacing:.06em;margin-top:.3em}
     .st-key-enter_landing button p {font-size:1.35rem;font-weight:750;line-height:1.3}
     @media(max-height:650px){.qiao-brand{font-size:1em}.qiao-intro p{font-size:clamp(.85rem,1.35vw,1.2rem)}}
-    .qiao-intro {padding:clamp(1.1rem,3.5vh,2.5rem) 1rem 0;max-width:95%}
+    .qiao-intro {padding:clamp(.55rem,2vh,1.35rem) 1rem 0;max-width:95%}
     .qiao-intro p {font-size:clamp(1rem,1.55vw,1.65rem);font-weight:700;line-height:1.5;margin:.45rem 0;color:#fff;text-shadow:0 2px 4px #10242d,0 0 12px #10242d}
     .qiao-stats {margin-top:auto;margin-bottom:clamp(6rem,15vh,9rem);display:grid;grid-template-columns:repeat(3,1fr);width:min(85%,44rem);text-shadow:0 2px 8px #10242d}
     .qiao-stats div+div {border-left:1px solid #ffffff55}
@@ -147,7 +147,7 @@ if not st.session_state.get("entered_system", False):
       <img alt="" src="data:image/png;base64,__BACKGROUND__">
       <img class="qiao-motion" alt="" src="data:image/svg+xml;base64,__MOTION__">
       <div class="qiao-intro">
-        <h1><span class="qiao-brand">桥见贵州</span><span class="qiao-subtitle">—— 从山地通达性到县域内需 ——</span></h1>
+        <h1>桥见贵州——从山地通达性到县域内需</h1>
         <p>3.2 万座公路桥，世界前 100 座高桥近半。</p>
         <p>但桥的价值不在高度，而在它如何改变一个县的可达性、要素流向与发展机会。</p>
       </div>
