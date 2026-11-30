@@ -284,6 +284,7 @@ st.html("""<style>
 [data-testid="stMetric"] {background:#244657;border:1px solid #36596D;border-radius:10px;padding:1rem}
 [data-testid="stMetricValue"] {color:#65DCEB}
 </style>""")
+st.html(("<style>"+"\n.stApp:has(.module-screen) [data-testid=\"stMain\"]{background:linear-gradient(120deg,#17618b55,#c5edff22),url(\"data:image/png;base64,__BG__\") center/cover fixed!important;color:#073b60}\n.stApp:has(.module-screen) [data-testid=\"stMainBlockContainer\"]{padding:2rem 1.6rem 1rem}\n.stApp:has(.module-screen) [data-testid=\"stSidebar\"]{background:linear-gradient(150deg,#104669,#246f93 65%,#135577)!important;border-right:1px solid #a0eaff}\n.stApp:has(.module-screen) [data-testid=\"stSidebar\"] h1{font-family:SimSun,serif;color:#fff4d8;font-size:2.5rem}\n.stApp:has(.module-screen) [data-testid=\"stSidebar\"] label{color:white!important;font-size:1.15rem;font-weight:700;padding:1rem .5rem}\n.stApp:has(.module-screen) [data-testid=\"stSidebar\"] label:has(input:checked){background:linear-gradient(110deg,#169dc8,#236d92);border:1px solid #a4f5ff;box-shadow:0 0 12px #4ce5ff}\n.stApp:has(.module-screen) [data-testid=\"stMain\"] h1{font-family:SimSun,serif;color:white!important;text-shadow:0 2px 6px #164e70;font-size:2.7rem}\n.stApp:has(.module-screen) [data-testid=\"stMain\"] :is(h2,h3){color:#073b60!important;font-weight:800}\n.stApp:has(.module-screen) [data-testid=\"stVerticalBlockBorderWrapper\"],.stApp:has(.module-screen) [data-testid=\"stMetric\"]{background:linear-gradient(145deg,#f2fbffed,#bce7f6ed)!important;border:2px solid #d9faff!important;border-radius:16px;box-shadow:0 0 9px #5be8ff,0 4px 12px #103d6655;color:#073b60}\n.stApp:has(.module-screen) [data-testid=\"stMetric\"]{padding:1rem}\n.stApp:has(.module-screen) [data-testid=\"stMetricLabel\"] p{color:#073b60;font-weight:800;font-size:1.1rem}\n.stApp:has(.module-screen) [data-testid=\"stMetricValue\"]{color:#007cab!important;font-weight:800;font-size:clamp(1.2rem,2.1vw,2.4rem)}\n.stApp:has(.module-screen) [data-testid=\"stMetricDelta\"]{font-weight:700}\n.stApp:has(.module-screen) [data-testid=\"stMain\"] button[kind=\"secondary\"]{background:#d5f3ff;color:#073b60;border-color:#64c6e5}\n.stApp:has(.module-screen) [data-testid=\"stVerticalBlockBorderWrapper\"] p{color:#073b60}\n.stApp:has(.module-screen) .section-lead{color:white;text-shadow:0 1px 4px #164e70}\n.qiao-path{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}\n.qiao-path span{flex:1;min-width:110px;text-align:center;padding:14px 8px;background:linear-gradient(120deg,#e9fbff,#9edff5);border:1px solid white;border-radius:8px;font-weight:800;color:#073b60}\n.qiao-path b{color:#159bc3;font-size:1.5rem}\n"+"</style>").replace("__BG__", b64encode((ROOT / "static" / "qiao-landing-background.png").read_bytes()).decode("ascii")))
 with st.sidebar:
     st.title("桥见贵州")
     st.caption("从山地通达性到县域内需")
@@ -308,7 +309,7 @@ st.html(f"""<script>
 
 if section == "首页总览":
     st.title("贵州内需发展总览")
-    st.caption("基础设施 · 交通通达性 · 县域经济")
+    st.html('<p style="color:white;font-weight:700;text-shadow:0 1px 4px #164e70">基础设施 · 交通通达性 · 县域经济 · 民生发展</p>')
     observations = read_rows("county_observations.csv")
     travel = next(row for row in read_rows("travel_comparisons.csv") if row["bridge"] == "花江峡谷大桥")
     def observation(indicator, year):
@@ -316,13 +317,11 @@ if section == "首页总览":
     cards = st.columns(4)
     cards[0].metric("花江峡谷跨谷车程", f"{travel['before_minutes']} → {travel['after_minutes']} 分钟")
     cards[1].metric("贞丰县旅游总收入 · 2025", f"{observation('旅游总收入', 2025):,.2f} 亿元")
-    cards[2].metric("贞丰县农村居民收入 · 2025", f"{observation('农村常住居民人均可支配收入', 2025):,.0f} 元")
-    cards[3].metric("固定资产投资", "待补充")
+    cards[2].metric("接待游客", f"{observation('接待游客', 2025):,.2f} 万人次" if observation('接待游客', 2025) is not None else "暂无数据")
+    cards[3].metric("农村居民收入", f"{observation('农村常住居民人均可支配收入', 2025):,.0f} 元")
     with st.container(border=True):
         st.subheader("从交通基础设施到内需发展的研究逻辑")
-        steps = st.columns(5)
-        for col, label in zip(steps, ["基础设施建设", "通达性改善", "要素流动", "消费与投资", "居民增收"]):
-            col.markdown("**" + label + "**")
+        st.html('<div class="qiao-path"><span>桥梁建设</span><b>→</b><span>通达性改善</span><b>→</b><span>要素流动加速</span><b>→</b><span>消费与投资提升</span><b>→</b><span>居民增收</span></div>')
         st.caption("研究机制示意，不代表已识别的因果效应。")
     import pandas as pd
     left, right = st.columns([1.35, 1])
