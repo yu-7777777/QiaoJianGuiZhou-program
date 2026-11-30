@@ -115,6 +115,9 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons, home
 
 @st.cache_data(ttl=600, show_spinner=False, max_entries=128)
 def amap_live(endpoint, params, key):
+    key = str(key or "").strip()
+    if not key:
+        raise ValueError("尚未配置高德服务密钥，暂时无法查询。")
     try:
         response = requests.get("https://restapi.amap.com/" + endpoint,
                                 params={**params, "key": key}, timeout=(4, 12))
@@ -124,7 +127,16 @@ def amap_live(endpoint, params, key):
         raise ValueError("高德网络请求失败，请稍后重试。") from None
     if data.get("status") != "1":
         code = str(data.get("infocode", ""))
-        raise ValueError("高德接口未成功：" + (code if code.isdigit() else "未知状态"))
+        messages = {
+            "10001": "高德服务密钥无效或已过期（10001），暂时无法查询。请管理员更新服务密钥。",
+            "10002": "高德服务尚未开通相应接口权限（10002）。",
+            "10003": "高德今日调用额度已用完（10003），请稍后再试。",
+            "10004": "高德请求过于频繁（10004），请稍后再试。",
+            "10005": "高德 IP 白名单限制了当前服务器（10005），请管理员检查配置。",
+            "10009": "高德密钥类型不匹配（10009），服务端查询需要 Web 服务类型的 Key。",
+        }
+        raise ValueError(messages.get(code, "高德查询暂时失败（错误码：" +
+                                      (code if code.isdigit() else "未知") + "），请稍后再试。"))
     return data
 
 
@@ -137,12 +149,26 @@ def amap_geocode(address, key):
 
 
 def live_route_view():
-    with st.container(border=True):
+    st.html("""<style>
+    .st-key-live_route_panel {
+        background:linear-gradient(145deg,#f5fcff,#d5edf9)!important;
+        border:1px solid #8fc9e0!important;border-radius:16px;padding:1rem;
+    }
+    .st-key-live_route_panel [data-testid="stAlert"] {
+        background:#fff4d6!important;color:#654500!important;
+        border:1px solid #ddb658;border-radius:10px;
+    }
+    .stApp:has(.module-screen) [data-testid="stMain"] .st-key-live_route_panel [data-testid="stAlert"] :is(p,span,svg) {
+        color:#654500!important;
+    }
+    </style>""")
+    with st.container(border=True, key="live_route_panel"):
         st.subheader("当前交通可达性 · 高德路径规划")
         st.caption("当前预计驾车时间与历史报道车程口径可能不同，不直接计算通车效应。")
-        key = setting("AMAP_WEB_KEY")
+        key = str(setting("AMAP_WEB_KEY") or "").strip()
         if not key:
-            st.info("请配置 AMAP_WEB_KEY 后使用。")
+            st.info("尚未配置高德服务密钥，暂时无法在本页查询驾车时间。")
+            st.link_button("打开高德地图查询", "https://www.amap.com/")
             return
         with st.form("live_route"):
             a, b = st.columns(2)
@@ -161,7 +187,8 @@ def live_route_view():
                         raise ValueError("未找到可用驾车路线。")
                     st.session_state.live_route_result = (start, end, paths[0])
             except (ValueError, KeyError) as exc:
-                st.warning(str(exc))
+                st.warning(str(exc) if isinstance(exc, ValueError) else "高德返回的数据不完整，请稍后重试。")
+                st.link_button("前往高德地图手动查询", "https://www.amap.com/")
         if "live_route_result" in st.session_state:
             start, end, path = st.session_state.live_route_result
             a, b = st.columns(2)
