@@ -13,11 +13,21 @@
   try {
     renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
   } catch {
+    const preview = $('heroFallback');
+    preview.style.backgroundImage = 'url("' + photo.querySelector('img').src + '")';
     canvas.hidden = true;
     $('angles').hidden = true;
     $('heroZoom').hidden = true;
-    $('photoOpen').onclick = () => photo.showModal();
-    window.syncHero = () => {$('photoOpen').hidden=Boolean(current);};
+    window.heroReady = true;
+    window.syncHero = () => {
+      frame.classList.toggle('heroFallbackActive', !current);
+      $('photoOpen').hidden = Boolean(current);
+      preview.hidden = Boolean(current);
+      $('scene').hidden = !current;
+      hint.textContent = current ? '拖动旋转 · 三维结构示意' :
+        '实桥影像 · 三维交互需要浏览器支持 WebGL';
+    };
+    window.syncHero();
     return;
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));

@@ -15,9 +15,14 @@ from integrations import DISTRICTS, ask_deepseek, provider_link, search_bridges,
 DATA = Path(__file__).resolve().parent / "data"
 
 
-@st.cache_data(show_spinner=False)
 def read_rows(file):
-    with (DATA / file).open(encoding="utf-8", newline="") as source:
+    path = DATA / file
+    return read_csv(path, path.stat().st_mtime_ns)
+
+
+@st.cache_data(show_spinner=False)
+def read_csv(path, modified_at):
+    with path.open(encoding="utf-8", newline="") as source:
         return list(csv.DictReader(source))
 
 
@@ -27,7 +32,7 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
         "六广河大桥": "down", "息黔高速六广河特大桥": "left",
         "金烽乌江大桥": "up", "乌江江界河大桥": "left", "平塘特大桥": "right",
     }
-    center = {"lng": "106.7", "lat": "26.6", "platform": "pc"}
+    center = {"lng": "106.7", "lat": "26.6", "platform": "pc", "src": "qiaojian-guizhou"}
     embed_endpoint = "https://www.amap.com/ssr/embed/search"
     entries = []
     for record in catalog:
