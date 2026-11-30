@@ -120,7 +120,7 @@ if not st.session_state.get("entered_system", False):
     .stApp:has(.qiao-welcome) [data-testid="stMainBlockContainer"] {padding:0;max-width:none;width:100%;min-height:100dvh}
     .stApp:has(.qiao-welcome) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {gap:0}
     .qiao-welcome {position:relative;min-height:100dvh;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff;isolation:isolate;background:#101e25}
-    .qiao-welcome img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-2}
+    .qiao-welcome img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
     .qiao-welcome::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(9,24,32,.55),transparent 34%,transparent 56%,rgba(9,24,32,.75))}
     .qiao-welcome h1 {font-size:clamp(1.65rem,3.2vw,3.5rem);line-height:1.2;margin:0;padding:0;color:white;font-weight:750;text-shadow:0 2px 12px #142832}
     .qiao-intro {padding:clamp(1.6rem,5vh,3.2rem) 1rem 0;max-width:95%}
