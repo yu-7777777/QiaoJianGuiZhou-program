@@ -4,7 +4,16 @@
 
 ## 运行
 
-解压或克隆本仓库后，使用支持 WebGL 的浏览器打开根目录的 `index.html`。JS、CSS、模型和图表库保存在本地。高德查桥与来源链接在用户点击时打开，需联网。开发时也可在根目录执行 `python -m http.server 8000`。
+推荐使用 Python 3.11 或以上版本。进入仓库根目录后运行：
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Streamlit 提供页面导航和首页指标，交互视图继续使用本地 Three.js 与 ECharts。面板 CSV 由视图在浏览器内读取。高德查桥和来源链接需要联网。部署到 Streamlit Community Cloud 时，入口文件为 `app.py`。
+
+比赛离线演示也可以在支持 WebGL 的浏览器里直接打开根目录的 `index.html`。该入口所需的模型、脚本、样式和图表库均随仓库提供。
 
 ## 演示顺序
 
