@@ -41,7 +41,6 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
         details = engineering.get(name)
         comparison = comparisons.get(name)
         point = points.get(name)
-        amap = provider_link("https://uri.amap.com/search", keyword=name, view="map", callnative=0)
         entry = {
             **record,
             "year": int(connection["opening"]) if connection.get("opening") else None,
@@ -53,16 +52,12 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
             "record": connection.get("source", ""),
             "travel": (f"{comparison['journey']} · 约 {comparison['before_minutes']} → "
                        f"{comparison['after_minutes']} 分钟（通车报道口径）") if comparison else "",
-            "amap": amap,
             "embed": provider_link(embed_endpoint, keyword=name, **center),
         }
         if point:
             entry.update(
                 latitude=float(point["latitude"]), longitude=float(point["longitude"]),
                 coordinate_source=point["coordinate_source"],
-                amap=provider_link("https://uri.amap.com/marker",
-                                   position=f"{point['longitude']},{point['latitude']}",
-                                   name=name, coordinate="wgs84", callnative=0),
             )
         entries.append(entry)
     if not any(entry["year"] and "latitude" in entry for entry in entries):
@@ -75,6 +70,11 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
         "overview": provider_link(embed_endpoint, keyword="大桥", city="520000",
                                   geoobj="103.55|24.55|109.65|29.25", **center),
     }, ensure_ascii=False).replace("<", r"\u003c")
+    root = DATA.parent
+    style = (root / "bridge-location.css").read_text(encoding="utf-8")
+    script = (root / "bridge-location.js").read_text(encoding="utf-8")
+    template = template.replace('<link rel="stylesheet" href="bridge-location.css">', f"<style>{style}</style>")
+    template = template.replace('<script src="bridge-location.js"></script>', f"<script>{script}</script>")
     html(template.replace("__BRIDGE_DATA__", payload), height=730, scrolling=True, tab_index=0)
 
 
@@ -177,7 +177,8 @@ def county_evidence():
     case = cases[bridge]
     counties = case["counties"].split("|") if case["counties"] else []
     opening = int(case["opening"]) if case["opening"] else None
-    with st.container(border=True):
+    corridor, travel = st.columns([1, 1.45])
+    with corridor, st.container(border=True, height="stretch"):
         st.subheader("这座桥连接哪里")
         st.markdown(" **·** ".join(counties) if counties else "县域归属待核对")
         st.write(case["scope"])
@@ -185,7 +186,8 @@ def county_evidence():
             st.caption(f"通车年　{opening}")
         if case["source"]:
             st.link_button("区位与通道出处", case["source"])
-    travel_comparison(bridge)
+    with travel:
+        travel_comparison(bridge)
     st.subheader("县域面板 · 公开年度观测")
     st.caption("选择指标查看桥址及通道沿线县域。GDP 为现价；消费、旅游和居民收入保持来源定义。")
     observations, analysis_data = observed_workspace(DATA / "county_observations.csv", counties)
@@ -193,11 +195,11 @@ def county_evidence():
         st.info("当前桥梁和指标的县域观测尚未收齐，可在上方补充有出处的 CSV。")
         return
     with st.container(border=True):
-        county_comparison(observations, counties, opening)
         if observations["year"].nunique() > 1:
             st.line_chart(observations, x="year", y="value", color="county")
         else:
             st.bar_chart(observations, x="county", y="value", color="county")
+        county_comparison(observations, counties, opening)
         with st.expander("每条数据的来源与口径"):
             st.dataframe(observations, hide_index=True, column_config={
                 "county": "县域", "year": st.column_config.NumberColumn("年份", format="%d"),

@@ -11,13 +11,11 @@ from public_views import ai_view, bridge_map, county_evidence, evidence_library,
 
 TITLE = "桥见贵州——从山地通达性到县域内需"
 ECONOMY = "桥通县域"
-PURPOSE = "作品导读"
 EVIDENCE = "数据来源与发现"
 
 ROOT = Path(__file__).resolve().parent
 PAGES = {
     "首页总览": (3, 820),
-    PURPOSE: None,
     "桥梁图鉴": (0, 820),
     "通道地图": None,
     ECONOMY: (2, 900),
@@ -27,7 +25,7 @@ PAGES = {
 
 
 def asset_revision():
-    assets = [ROOT / "index.html", ROOT / "atlas.css", ROOT / "huajiang-reference.jpg"]
+    assets = [ROOT / "index.html", ROOT / "atlas.css", ROOT / "bridge-location.css", ROOT / "huajiang-reference.jpg"]
     assets.extend(sorted(ROOT.glob("*.js")))
     return tuple(asset.stat().st_mtime_ns for asset in assets)
 
@@ -52,6 +50,8 @@ def load_visualizations(revision: tuple[int, ...]) -> str:
     document = document.replace('src="huajiang-reference.jpg"', f'src="data:image/jpeg;base64,{reference}"')
     css = (ROOT / "atlas.css").read_text(encoding="utf-8")
     document = document.replace('<link rel="stylesheet" href="atlas.css">', f"<style>{css}</style>")
+    location_css = (ROOT / "bridge-location.css").read_text(encoding="utf-8")
+    document = document.replace('<link rel="stylesheet" href="bridge-location.css">', f"<style>{location_css}</style>")
     return document.replace(
         "</html>",
         """<style>
@@ -116,18 +116,12 @@ st.html("""
 [data-testid="stButtonGroup"] button[aria-pressed="true"] {
     background:#8be0cd;color:#0b3033;border-color:#8be0cd
 }
-.home-lead {color:#bed3d2;font-size:clamp(.79rem,1.27vw,1rem);line-height:1.45;margin:0}
-.purpose-card {
-    min-height:min(54vh,32rem);display:grid;align-content:center;gap:clamp(1rem,3vw,2rem);
-    background:radial-gradient(ellipse at 85% 30%,#265760 0,transparent 52%),#152c34;
-    border:1px solid #40636c;border-radius:18px;padding:clamp(1.25rem,5vw,5rem);
+.home-lead {
+    max-width:62rem;color:#c5d9d7;font-size:clamp(.76rem,1.18vw,1rem);
+    line-height:1.5;margin:0;
 }
-.purpose-card h2 {
-    font-family:"Noto Serif CJK SC","Songti SC",serif;font-weight:650;
-    font-size:clamp(2.2rem,5.3vw,5.4rem);letter-spacing:-.04em;line-height:1.12;padding:0
-}
-.purpose-card p {max-width:47rem;color:#d0e4df;font-size:clamp(1rem,1.4vw,1.23rem);margin:0;line-height:1.8}
-.purpose-card strong {color:#a4ecdc}
+.home-lead strong {color:#a4ecdc;margin-right:.55em}
+[data-testid="stVerticalBlockBorderWrapper"] {border-color:#36545c;border-radius:14px}
 .section-lead {color:#b8d0d0;line-height:1.75;max-width:62rem;margin:.15rem 0 1.25rem}
 .contest-track {color:#8de2d2;font-size:.83rem;letter-spacing:.09em;margin:0}
 .stApp:has(.home-screen) [data-testid="stHeader"] {background:transparent;pointer-events:none}
@@ -153,21 +147,16 @@ st.html("""
 """)
 st.html('<p class="contest-track">贵州高校统计信息可视化大赛 · 内需扩容提质发展成果</p>')
 st.title(TITLE)
-if "section" not in st.session_state:
+if st.session_state.get("section") not in PAGES:
     st.session_state.section = "首页总览"
 section = st.segmented_control("系统导航", list(PAGES), key="section",
                                selection_mode="single", label_visibility="collapsed") or "首页总览"
 
 if section == "首页总览":
     st.html('<span class="home-screen" aria-hidden="true"></span>')
-    st.html('<p class="home-lead">一座桥让两岸更近。路变短之后，沿线县的出行、消费和就业发生了什么变化？</p>')
-elif section == PURPOSE:
     st.html("""
-    <article class="purpose-card">
-      <h2>越过峡谷之后</h2>
-      <p>北盘江把两岸隔成一段漫长的山路。花江峡谷大桥通车后，按公开报道的跨谷路段口径，约两小时的车程缩短到了约两分钟。<strong>这段省下的时间，会怎样改变县城和乡镇的一天？</strong></p>
-      <p>《桥见贵州》从一座桥的结构和建设出发，沿着它接通的道路追踪出行、物流、旅游消费和居民收入。我们把桥址、通车时间和县域公开统计放在一起，看看基础设施投资如何改变人的出行选择，又是否给沿线带来新的消费与就业机会。</p>
-    </article>
+    <p class="home-lead"><strong>越过峡谷之后</strong> 花江峡谷两岸的车程从约两小时缩短到约两分钟。
+    我们沿着桥接通的道路追踪出行、消费和就业，看看省下的时间给沿线县带来了什么变化。</p>
     """)
 elif section == ECONOMY:
     st.header("桥通县域 · 内需效应观察")

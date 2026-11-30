@@ -93,10 +93,9 @@
   window.syncBridgeStats = () => {
     if (page!==0) stop();
     const entry = entries[current];
-    const link = document.querySelector('[data-amap]');
-    link.href = mapUrl(entry);
+    const locationButton = document.querySelector('[data-amap]');
+    locationButton.onclick = () => openBridgeLocation({...entry, area:entry.location}, locationButton);
     $('spanSource').href = spanSources[current];
-    link.textContent = '在高德查看'+entry.name+'（联网）';
   };
   window.syncBridgeStats();
   renderRank();
