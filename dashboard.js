@@ -1,6 +1,5 @@
 (() => {
   const report = 'https://news.cctv.cn/2025/09/28/ARTIlYZXtEaNOb5XdC5r7o0N250928.shtml';
-  const citation = '<a class="darklink" href="' + report + '" target="_blank" rel="noopener">央视网 · 2025 年 9 月 28 日</a>';
   document.querySelectorAll('[data-view]').forEach(button => {
     button.onclick = () => openView(Number(button.dataset.view));
   });
@@ -102,8 +101,4 @@
     $('map').append(point);
   }
 
-  $('evidence').innerHTML = '<div class="evidenceGrid">'+
-    '<article><h3>已观察到的变化</h3><p>2025 年 9 月 28 日通车，主跨 1420 米，桥面距水面 625 米。报道给出的两岸车行时间由约 2 小时缩短至约 2 分钟。</p>'+citation+'</article>'+
-    '<article><h3>桥梁参数从哪里来</h3><p>六座代表桥梁的主跨已对照公开资料。桥梁图鉴列出主跨出处，施工图解介绍各类桥型的常见工序。</p></article>'+
-    '<article><h3>沿线经济还有哪些问题</h3><p>沿线住宿、就业和收入如何变化，需要收集口径一致的多年数据，对照可比县，并检查通车前两组是否沿着相近的趋势变化。</p></article></div>';
 })();

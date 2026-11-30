@@ -20,12 +20,12 @@ PAGES = {
     "通道地图": None,
     ECONOMY: (2, 900),
     "桥梁问答": (4, 520),
-    EVIDENCE: (5, 700),
+    EVIDENCE: None,
 }
 
 
 def asset_revision():
-    assets = [ROOT / "index.html", ROOT / "atlas.css", ROOT / "bridge-location.css", ROOT / "huajiang-reference.jpg"]
+    assets = [ROOT / "index.html", ROOT / "huajiang-reference.jpg", *sorted(ROOT.glob("*.css"))]
     assets.extend(sorted(ROOT.glob("*.js")))
     return tuple(asset.stat().st_mtime_ns for asset in assets)
 
@@ -48,10 +48,9 @@ def load_visualizations(revision: tuple[int, ...]) -> str:
     )
     reference = b64encode((ROOT / "huajiang-reference.jpg").read_bytes()).decode("ascii")
     document = document.replace('src="huajiang-reference.jpg"', f'src="data:image/jpeg;base64,{reference}"')
-    css = (ROOT / "atlas.css").read_text(encoding="utf-8")
-    document = document.replace('<link rel="stylesheet" href="atlas.css">', f"<style>{css}</style>")
-    location_css = (ROOT / "bridge-location.css").read_text(encoding="utf-8")
-    document = document.replace('<link rel="stylesheet" href="bridge-location.css">', f"<style>{location_css}</style>")
+    for stylesheet in ("atlas.css", "bridge-location.css", "study-findings.css"):
+        css = (ROOT / stylesheet).read_text(encoding="utf-8")
+        document = document.replace(f'<link rel="stylesheet" href="{stylesheet}">', f"<style>{css}</style>")
     return document.replace(
         "</html>",
         """<style>

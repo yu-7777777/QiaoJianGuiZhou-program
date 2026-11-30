@@ -233,12 +233,20 @@ def county_evidence():
 
 
 def evidence_library():
-    st.write("这里汇集桥梁工程、通行时间和县域统计的资料出处。已收录的通车报道可以说明跨谷通行改善。消费、就业和收入的变化还要结合县域面板与可比县进一步检验。")
-    for index, row in enumerate(read_rows("sources.csv"), 1):
-        with st.container(border=True):
-            st.markdown(f"**[{index}] {row['title']}**")
-            st.write(row["summary"])
-            st.link_button("查看原文", row["url"])
+    root = DATA.parent
+    document = (root / "index.html").read_text(encoding="utf-8")
+    findings = document.split("<!-- study-findings:start -->", 1)[1].split("<!-- study-findings:end -->", 1)[0]
+    styles = (root / "study-findings.css").read_text(encoding="utf-8")
+    st.html(f"<style>{styles}</style>{findings}")
+    with st.expander("公开资料与核验记录"):
+        for index, row in enumerate(read_rows("sources.csv"), 1):
+            with st.container(border=True):
+                st.markdown(f"**[{index}] {row['title']}**")
+                st.write(row["summary"])
+                st.link_button("查看原文", row["url"])
+    source_section = document.split('<section id="sources"', 1)[1].split("</section></main>", 1)[0]
+    notes = source_section.partition("<details>")[2]
+    st.html("<details>" + notes)
 
 
 def ai_view():
