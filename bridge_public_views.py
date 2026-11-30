@@ -647,6 +647,28 @@ def evidence_library():
         href="engineering_source:N",tooltip=["name:N","structure:N","span_m:Q"])
     render_chart(extent.properties(height=max(150,32*spans["structure"].nunique())))
     st.caption("每个点对应一座有主跨记录的桥。点击圆点可打开工程资料。")
+    with st.expander("立体视图 · 年度观测密度", expanded=True):
+        years=sorted(coverage["year"].unique())
+        counties=sorted(coverage["county"].unique())
+        maximum=max(coverage["指标数"])
+        shapes=[]
+        for row in coverage.sort_values(["county","year"]).to_dict("records"):
+            yi=years.index(row["year"])
+            ci=counties.index(row["county"])
+            x=130+yi*65-ci*18
+            y=113+ci*28
+            h=68*row["指标数"]/maximum
+            shapes.append(f'<g><title>{escape(row["county"])} · {row["year"]} · {row["指标数"]} 项</title>'
+                f'<path d="M{x} {y}v-{h}h29v{h}z" fill="#38776f"/>'
+                f'<path d="M{x+29} {y}l10 -6v-{h}l-10 6z" fill="#265953"/>'
+                f'<path d="M{x} {y-h}l10 -6h29l-10 6z" fill="#9ed2c5"/>'
+                f'<text x="{x+18}" y="{y-h-10}" font-size="14">{row["指标数"]}</text></g>')
+        for i,county in enumerate(counties):
+            shapes.append(f'<text x="{98-i*18}" y="{118+i*28}" font-size="13">{escape(county)}</text>')
+        for i,year in enumerate(years):
+            shapes.append(f'<text x="{146+i*65-(len(counties)-1)*18}" y="{145+(len(counties)-1)*28}" font-size="14">{year}</text>')
+        chart_image("".join(shapes),200+65*len(years),165+28*len(counties),"各县历年收录指标数立体图")
+        st.caption("柱高代表收录指标种数，柱顶标出原值。各县沿纵深排列。")
     official_statistics_view()
     root = DATA.parent
     document = (root / "index.html").read_text(encoding="utf-8")
