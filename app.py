@@ -7,7 +7,7 @@ import re
 import streamlit as st
 from streamlit.components.v1 import html
 
-from public_views import ai_view, amap_config_script, bridge_map, bridge_timeline, county_evidence, evidence_library, read_rows, open_bridge_view
+from bridge_public_views import ai_view, amap_config_script, bridge_map, bridge_timeline, county_evidence, evidence_library, read_rows, open_bridge_view
 
 TITLE = "桥见贵州——从山地通达性到县域内需"
 ECONOMY = "桥通县域"
