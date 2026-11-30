@@ -30,7 +30,7 @@
     window.syncHero();
     return;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.localClippingEnabled = true;
@@ -52,7 +52,7 @@
   const jsonSize = new DataView(raw.buffer).getUint32(12, true);
   const model = JSON.parse(new TextDecoder().decode(raw.subarray(20,20+jsonSize)));
   const colors = {Truss:0x3b86b8,Rail:0xb8c7d1,MainCable:0x9eafb4,Hangers:0x9aa7a7,
-    Tower:0xd2d1c1,Anchorage:0x9f9f8c,Road:0x404750,Markings:0xf1e4c4};
+    Tower:0x43bbba,Anchorage:0x9f9f8c,Road:0x404750,Markings:0xf1e4c4};
   const materials = {};
   const pickable = [];
   function attribute(index) {
@@ -108,6 +108,25 @@
   }
   for(const z of [-1.91,1.91])markings.push([0,.448,z,219,.013,.07]);
   hardware('Truss',frames);hardware('Markings',markings);
+  const capture=document.createElement('button');
+  capture.textContent='保存 4K 视图';capture.type='button';
+  capture.style.cssText='position:absolute;right:12px;top:96px;background:#13343c;color:white;z-index:3;font-size:14px';
+  frame.append(capture);
+  capture.onclick=()=>{
+    const ratio=renderer.getPixelRatio(),aspect=camera.aspect;
+    const size=renderer.getSize(new THREE.Vector2());
+    try{
+      camera.aspect=16/9;camera.updateProjectionMatrix();
+      renderer.setPixelRatio(1);renderer.setSize(3840,2160,false);
+      renderer.render(world,camera);
+      const link=document.createElement('a');
+      link.download=bridges[current][0]+'-3840x2160.png';
+      link.href=canvas.toDataURL('image/png');link.click();
+    }finally{
+      renderer.setPixelRatio(ratio);renderer.setSize(size.x,size.y,false);
+      camera.aspect=aspect;camera.updateProjectionMatrix();renderer.render(world,camera);
+    }
+  };
   const models = [{group:bridge,materials,pickable,type:'suspension'}];
   let active = models[0];
   let activeIndex = 0;
@@ -119,6 +138,18 @@
   const cutZ = 8;
   const clip = new THREE.Plane(new THREE.Vector3(0,0,-1),cutZ);
   const gorge = z => 18*Math.sin(z*.014) + 3*Math.sin(z*.045);
+  function landNoise(x,z){
+    const ix=Math.floor(x),iz=Math.floor(z);
+    function value(a,b){
+      let n=Math.imul(a,374761393)^Math.imul(b,668265263);
+      n=Math.imul(n^(n>>>13),1274126177);
+      return ((n^(n>>>16))>>>0)/2147483648-1;
+    }
+    const smooth=t=>t*t*(3-2*t);
+    const tx=smooth(x-ix),tz=smooth(z-iz);
+    const mix=THREE.MathUtils.lerp;
+    return mix(mix(value(ix,iz),value(ix+1,iz),tx),mix(value(ix,iz+1),value(ix+1,iz+1),tx),tz);
+  }
   const ridgeWeight = distance => THREE.MathUtils.smoothstep(distance,20,70);
   function terrainHeight(x,z) {
     const offset = x-gorge(z);
@@ -128,11 +159,11 @@
     const wall = THREE.MathUtils.smoothstep(distance, 15, 78+side*7);
     const hills = THREE.MathUtils.smoothstep(distance, 88, 160);
     const broad = 10*Math.sin(z*.031+side*1.92) + 4*Math.cos(x*.098+z*.12);
-    const rib = Math.sin(z*.077 + x*.044 + 1.4*Math.sin(z*.032));
-    const joint = Math.abs(Math.sin(x*.068-z*.083+.55*Math.cos(z*.051)));
-    const ledge = Math.tanh(3.2*Math.sin(distance*.28+z*.042+rib));
-    const facets = 4.3*ridgeWeight(distance)*(Math.abs(rib)-.46)
-      + 2.6*ledge - 3.1*Math.exp(-joint*joint*26);
+    const warp=landNoise(x*.017,z*.017);
+    const ridge=1-Math.abs(landNoise(x*.045+warp,z*.031))*1.6;
+    const joint=landNoise(x*.091+warp,z*.056);
+    const facets=9*(ridge-.65)*ridgeWeight(distance)+4*landNoise(x*.12,z*.095)
+      +1.8*landNoise(x*.28,z*.26)-3*Math.exp(-joint*joint*95);
     const approach = 1-THREE.MathUtils.smoothstep(Math.abs(z), 2, 13);
     const base = -65+bank*6+wall*(48+broad+facets)+hills*(16+9*Math.sin(z*.035+x*.039));
     return THREE.MathUtils.lerp(base, -.68 + Math.min(5, (distance-109)*.07),
@@ -141,7 +172,7 @@
   const ground = new THREE.PlaneGeometry(580, 630, 430, 400);
   ground.rotateX(-Math.PI/2);
   const points = ground.attributes.position;
-  const soil = new THREE.Color(0x625f54), forest = new THREE.Color(0x254e42);
+  const soil = new THREE.Color(0x625f54), forest = new THREE.Color(0x204b2e);
   const bare = new THREE.Color(0x928c7e), color = new THREE.Color();
   const shades = [];
   for (let i=0;i<points.count;i++) {
@@ -254,7 +285,7 @@
     const z=riverPoints.getZ(i);
     riverPoints.setXYZ(i,gorge(z)+riverPoints.getX(i)*48,riverLevel,z);
   }
-  const riverMaterial = new THREE.MeshStandardMaterial({color:0x356e75,roughness:.36,metalness:.14,
+  const riverMaterial = new THREE.MeshStandardMaterial({color:0x356e75,roughness:.24,metalness:.28,
     bumpMap:waves,bumpScale:.29});
   const water=new THREE.Mesh(river, riverMaterial);
   world.add(water);

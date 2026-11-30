@@ -303,6 +303,15 @@ st.html("""
 .qiao-path{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .qiao-path span{flex:1;min-width:110px;text-align:center;padding:14px 8px;background:linear-gradient(120deg,#e9fbff,#9edff5);border:1px solid white;border-radius:8px;font-weight:800;color:#073b60}
 .qiao-path b{color:#159bc3;font-size:1.5rem}
+
+.stApp:has(.module-screen) [data-testid="stMain"] [data-testid="stMainBlockContainer"]{background:rgba(248,252,251,.94);max-width:1550px;margin:1.2rem auto;padding:clamp(1rem,2.5vw,2.5rem);border-radius:16px}
+.stApp:has(.module-screen) [data-testid="stMain"] :is(p,label,summary,textarea,input,.stCaptionContainer p){font-size:clamp(17px,1.1vw,20px)!important;line-height:1.55;color:#183945!important}
+.stApp:has(.module-screen) [data-testid="stMain"] :is(textarea,input)::placeholder{color:#455e69!important;opacity:1}
+.stApp:has(.module-screen) [data-testid="stMain"] .study-findings :is(p,h2,h3,h4,small,span){color:#edf7f7!important}
+.stApp:has(.module-screen) [data-testid="stMain"] a[data-testid="stBaseLinkButton-secondary"]{background:#edf6f4;color:#123d44!important}
+.stApp:has(.module-screen) [data-testid="stSidebar"] p{color:#fff!important}
+.time-track{height:22px;border-radius:3px;background:repeating-linear-gradient(90deg,#3c6c72 0 calc(8.333% - 2px),#e3eeeb calc(8.333% - 2px) 8.333%);margin:.75rem 0}.time-track i{display:block;height:100%;background:#ba591c}
+.journey-ledger{padding:18px;background:#f2f7f4;color:#153d43}
 </style>
 """.replace("__MODULE_IMAGE__", module_background))
 

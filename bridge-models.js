@@ -2,8 +2,8 @@
   const models = [
     null,
     {type:'stay', towers:[-57,57], heights:[36,31], bases:[-51,-40], end:105, color:0xb65444, truss:true},
-    {type:'stay', towers:[-55,55], heights:[27,34], bases:[-30,-48], end:101, color:0x476e92, truss:true},
-    {type:'suspension', towers:[-66,66], heights:[27,27], bases:[-42,-48], end:103, color:0x486f85, truss:false},
+    {type:'stay', towers:[-55,55], heights:[27,34], bases:[-30,-48], end:101, color:0xaf3931, truss:true},
+    {type:'suspension', towers:[-66,66], heights:[27,27], bases:[-42,-48], end:103, color:0x486f85, truss:true},
     {type:'suspension', towers:[-64,64], heights:[30,30], bases:[-36,-43], end:105, color:0xb06248, truss:true},
     {type:'stay', towers:[-60,0,60], heights:[34,42,34], bases:[-35,-56,-35], end:106, color:0x849cb0, truss:false},
   ];
@@ -18,7 +18,7 @@
     const {type,towers,heights,bases,end,color,truss}=typeModels[typeIndex] ?? models[index];
     const group = new THREE.Group();
     const batches = new Map();
-    const baseColor = {Tower:0xc5c9bc,MainCable:0xc3ccce,Hangers:0xaab9be,Truss:color,
+    const baseColor = {Tower:index===2?0xb83132:0xd9d6c8,MainCable:0xc3ccce,Hangers:0xaab9be,Truss:color,
       Road:0x4b5358,Rail:0xbbc6c6,Markings:0xede4c1,Anchorage:0xabb2a7,Arch:0x59a7a3,Columns:0x9cb3bd};
     const shapes = {
       box:new THREE.BoxGeometry(1,1,1),
@@ -73,8 +73,8 @@
         const lower=side*(index===5?5.6:5.2);
         const upper=side*(index===5?2.0:4.0);
         if(index===5) {
-          rod('Tower',[x,bottom,lower],[x,1,lower],1.78,'taper');
-          rod('Tower',[x,1,lower],[x,height,upper],1.72,'taper');
+          rod('Tower',[x,bottom,side*1.8],[x,1,side*7],1.78,'taper');
+          rod('Tower',[x,1,side*7],[x,height,upper],1.72,'taper');
         } else {
           rod('Tower',[x,bottom,lower],[x,height,upper],1.62,'taper');
         }

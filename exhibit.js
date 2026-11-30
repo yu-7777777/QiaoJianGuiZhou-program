@@ -2,14 +2,27 @@ const plate=document.createElement('section');
 plate.className='plate';
 document.querySelector('#atlas').append(plate);
 function drawPlate(){
- const [name,type,span]=bridges[current], stay=!!bridges[current][6], towers=current===5?[110,300,490]:[150,450];
+ const [name,type,span]=bridges[current], stay=!!bridges[current][6], towers=[[126,474],[164,438],[149,451],[142,458],[153,447],[110,300,490]][current];
  const parts=stay?['桥塔','桥面梁','斜拉索']:['桥塔','加劲梁','主缆','吊索','锚碇'];
  const notes=['桥塔将索传来的压力传到基础。','梁承受车辆荷载，并沿跨向分配荷载。',stay?'斜拉索直接连接桥塔和梁，将梁上的荷载传至桥塔。':'主缆汇集各吊索的拉力，经索鞍支承在桥塔上。','吊索把加劲梁悬挂在主缆下，将梁的荷载向上传递。','两岸锚碇把主缆端部的拉力传入地基。'];
  function render(active){
  const path=(d,i,w)=>'<path d="'+d+'" fill="none" stroke="'+(active===i?'#ffce79':'#d8f2fa')+'" stroke-width="'+w+'"/>';
- let ink=towers.map(x=>path('M'+x+' 148V38',0,5)).join('')+path('M30 116H570',1,5);
- if(stay){for(const x of towers)for(let k=1;k<9;k++)for(const s of [-1,1])ink+=path('M'+x+' '+(39+k*2)+'L'+(x+s*k*10)+' 114',2,1)}
- else{ink+=path('M30 114L150 38Q300 165 450 38L570 114',2,2);for(let x=154;x<450;x+=8){let t=(x-150)/300;ink+=path('M'+x+' '+(38+254*t*(1-t))+'V115',3,1)}ink+=path('M23 117h14m526 0h14',4,10)}
+ const elevations=[[30,30],[20,33],[30,22],[34,34],[36,36],[30,16,32]][current];
+ let ink=towers.map((x,i)=>path('M'+x+' 149V'+elevations[i],0,4)+path('M'+(x-5)+' 149h10',0,3)).join('')+path('M30 116H570',1,4);
+ if(stay){
+   towers.forEach((x,i)=>{
+     for(const sign of [-1,1]){
+       const next=towers[i+sign];
+       const reach=next===undefined?Math.abs(x-(sign<0?34:566))*.93:Math.abs(next-x)*.48;
+       for(let k=1;k<=12;k++)ink+=path('M'+x+' '+(elevations[i]+(12-k)*1.55)+'L'+(x+sign*reach*k/12)+' 114',2,.85);
+     }
+   });
+ }else{
+   const [left,right]=towers, top=elevations[0], sag=[68,0,0,55,61][current];
+   ink+=path('M30 114L'+left+' '+top+'Q300 '+(top+2*sag)+' '+right+' '+top+'L570 114',2,2);
+   for(let x=left+6;x<right;x+=7){const t=(x-left)/(right-left);ink+=path('M'+x+' '+(top+4*sag*t*(1-t))+'V115',3,.9)}
+   ink+=path('M23 117h14m526 0h14',4,9);
+ }
  plate.innerHTML='<h3>'+name+' · 结构立面</h3><svg viewBox="0 0 600 185" aria-label="结构示意立面">'+ink+'<path d="M'+towers[0]+' 153v10m0 -5H'+towers[1]+'m0 -5v10" stroke="#94bac8"/><text x="'+((towers[0]+towers[1])/2)+'" y="178" text-anchor="middle" fill="white" font-size="11">主跨 '+span+' m · 示意比例</text></svg>'+parts.map((p,i)=>'<button aria-pressed="'+(i===active)+'">'+p+'</button>').join(' ')+'<p>'+notes[active]+'</p>';
  const sheet=plate.querySelector('svg');
  const girders=Array.from({length:54},(_,i)=>'M'+(30+i*10)+' 118l5 6 5 -6').join('');
@@ -17,6 +30,11 @@ function drawPlate(){
  const crop=active===0?[towers[0]-27,32,54,118]:active===1?[240,103,90,32]:active===4?[12,94,58,42]:[towers[0]+10,49,88,81];
  const cross='<svg viewBox="0 0 180 70"><g fill="none" stroke="#c9e5ed"><path d="M16 25h148v5H16z M19 31l24 24h94l24 -24 M43 55l24 -24 23 24 24 -24 23 24 M18 25v-8m144 8v-8"/><path stroke="#f7cb75" d="M50 7v13m-3 -5 3 5 3 -5m75 -8v13m-3 -5 3 5 3 -5"/></g></svg>';
  plate.insertAdjacentHTML('beforeend','<div class="insets"><figure><figcaption>横向构造 · 桥面受载示意</figcaption>'+cross+'</figure><figure><figcaption>局部放大 · '+parts[active]+'</figcaption><svg viewBox="'+crop.join(' ')+'">'+ink+'<path d="'+girders+'" fill="none" stroke="#badce9" stroke-width=".8"/></svg></figure><figure><figcaption>传力路径</figcaption><p>'+(stay?'桥面梁 → 斜拉索 → 桥塔 → 基础':'桥面 → 加劲梁 → 吊索 → 主缆 → 桥塔与锚碇')+'</p><small>结构教学示意 · 非施工图</small></figure></div>');
+ const features=['青绿色门式桥塔 · 钢桁加劲梁','白色高低双塔 · 橙色钢桁梁','红色索塔与主梁 · 双侧扇形索面','双塔单跨 · 板桁结合加劲梁','深谷两岸锚固 · 长跨钢桁加劲梁','三塔连续索面 · 中塔最高 · 钻石形塔身'];
+ const photo=window.bridgePhotos?.[name];
+ const reference=current===0?'https://commons.wikimedia.org/wiki/File:Huajiang_Canyon_Bridge2.JPG':photo?.[1]||'https://www.cpanet.cn/detail_news_134444.html';
+ const sectionView=current===5?'M60 64L41 38 60 5 79 38Z':stay?'M39 64L46 9M81 64L74 9M46 26H74':'M44 64V9H78V64M44 30H78';
+ plate.insertAdjacentHTML('afterbegin','<div class="engineering-note"><svg viewBox="0 0 120 72" aria-label="索塔横向示意"><path d="'+sectionView+' M22 43H98" fill="none" stroke="#ffcf89" stroke-width="3"/></svg><div><b>'+features[current]+'</b><br>'+bridges[current][5]+'　·　'+bridges[current][4]+'　·　'+bridges[current][3]+' 通车　<a target="_blank" rel="noopener" href="'+reference+'">对照实桥照片</a></div></div>');
  plate.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>render(i))}
  render(0)}
 drawPlate();new MutationObserver(drawPlate).observe(document.querySelector('#name'),{childList:true,subtree:true});

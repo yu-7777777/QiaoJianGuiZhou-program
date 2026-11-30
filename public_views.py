@@ -375,24 +375,19 @@ def travel_comparison(record):
     with st.container(border=True, height="stretch", key="county_travel"):
         st.subheader("通车前后车程对比", anchor="county-travel")
         before, after = (int(record[field]) for field in ("before_minutes", "after_minutes"))
-        old, new, saving = st.columns(3)
-        old.metric("通车前", f"约 {before} 分钟")
-        new.metric("通车后", f"约 {after} 分钟")
-        saving.metric("单程用时变化", f"少约 {before-after} 分钟")
-        times = pd.DataFrame({"阶段": ["通车前", "通车后"], "分钟": [before, after]})
-        bars = alt.Chart(times).encode(
-            x=alt.X("分钟:Q", title="单程用时（分钟）",
-                    scale=alt.Scale(domain=[0, max(before, after) * 1.15]), axis=alt.Axis(tickMinStep=1)),
-            y=alt.Y("阶段:N", sort=["通车前", "通车后"], title=None),
-        )
-        st.altair_chart((bars.mark_bar(cornerRadiusEnd=5).encode(
-            color=alt.Color("阶段:N", scale=alt.Scale(
-                domain=["通车前", "通车后"], range=["#6792a6", "#8cebd5"]), legend=None),
-            tooltip=["阶段:N", "分钟:Q"],
-        ) + bars.mark_text(align="left", dx=5, color="#e1f4ef").encode(text="分钟:Q")
-        ).properties(height=104).configure_view(stroke=None))
+        st.metric("跨谷单程节省", f"约 {before-after} 分钟")
+        st.html(f'<div class="journey-ledger"><strong>绕行　{before} 分钟</strong>'
+                f'<div class="time-track"><i style="width:{100*after/max(before,1):.2f}%"></i></div>'
+                f'<strong>桥面直达　{after} 分钟</strong><p>金色段为通车后用时，整条时间带为通车前用时。</p></div>')
         st.caption(f"{record['journey']}。数值采用同一报道的口径。")
         st.link_button(record["source_name"], record["url"])
+
+
+def render_chart(chart):
+    styled = chart.configure(background="#f7faf8").configure_view(stroke=None).configure_axis(
+        labelColor="#183e43", titleColor="#183e43", labelFontSize=15, titleFontSize=16,
+        gridColor="#d5e0db").configure_legend(labelColor="#183e43", titleColor="#183e43",labelFontSize=15)
+    st.altair_chart(styled, theme=None, width="stretch")
 
 
 def county_bar_chart(observations, unit, height=175):
@@ -400,11 +395,9 @@ def county_bar_chart(observations, unit, height=175):
         x=alt.X("value:Q", title=unit, scale=alt.Scale(zero=True)),
         y=alt.Y("county:N", sort="-x", title=None),
     )
-    plot = bars.mark_bar(color="#8cebd5", cornerRadiusEnd=5).encode(tooltip=[
-        alt.Tooltip("county:N", title="县域"), alt.Tooltip("year:O", title="年份"),
-        alt.Tooltip("value:Q", title=unit, format=",.2f"),
-    ])
-    st.altair_chart(plot.properties(height=height).configure_view(stroke=None), width="stretch")
+    plot = bars.mark_rule(color="#719f9b",size=3).encode(x2=alt.value(0)) + bars.mark_circle(size=160,color="#08665d").encode(tooltip=["county:N","year:O","value:Q"]) + bars.mark_text(dx=-9,align="right",dy=-12,color="#173a40",fontSize=15).encode(text=alt.Text("value:Q",format=",.2f"))
+    render_chart(plot.properties(height=height))
+
 
 
 def flower_county_snapshot(frame, related, opening):
@@ -437,49 +430,26 @@ def county_radar(frame):
     ].set_index(["indicator", "year"])
     if len(records) != 8:
         return
-    ring, labels, readings, table = [], [], [], []
-    for order, (indicator, (label, x, y)) in enumerate(indicators.items()):
-        baseline, recent = (records.loc[(indicator, year)] for year in (2024, 2025))
-        if baseline["unit"] != recent["unit"] or baseline["value"] <= 0 or recent["value"] < 0:
+    table = []
+    for indicator, (label, _, _) in indicators.items():
+        old, recent = (records.loc[(indicator, year)] for year in (2024, 2025))
+        if old["unit"] != recent["unit"] or old["value"] <= 0:
             return
-        index = 100 * recent["value"] / baseline["value"]
-        table.append({"指标": label, "2024 年": baseline["value"], "2025 年": recent["value"],
-                      "单位": recent["unit"], "变化": f"{index - 100:+.1f}%"})
-        for year, row, value in [(2024, baseline, 100), (2025, recent, index)]:
-            readings.append({"年份": str(year), "轴": label, "原值": row["value"], "单位": row["unit"],
-                             "指数": value, "x": x * value, "y": y * value, "order": order})
-        labels.append({"轴": label, "x": x * 128, "y": y * 128, "x0": 0, "y0": 0,
-                       "x1": x * 120, "y1": y * 120})
-        for level in [30, 60, 90, 120]:
-            ring.append({"level": level, "x": x * level, "y": y * level, "order": order})
-    def polar(data):
-        return alt.Chart(pd.DataFrame(data)).encode(
-            x=alt.X("x:Q", axis=None, scale=alt.Scale(domain=[-205, 205])),
-            y=alt.Y("y:Q", axis=None, scale=alt.Scale(domain=[-145, 145])),
-        )
-    order = alt.Order("order:Q")
-    grid = polar(ring).mark_line(interpolate="linear-closed", color="#40636c", strokeWidth=1).encode(
-        detail="level:N", order=order)
-    axes = alt.Chart(pd.DataFrame(labels)).mark_rule(color="#40636c").encode(
-        x=alt.X("x0:Q", axis=None), y=alt.Y("y0:Q", axis=None), x2="x1:Q", y2="y1:Q")
-    titles = polar(labels).mark_text(color="#d0e8e4", fontSize=12).encode(text="轴:N")
-    values = polar(readings).encode(color=alt.Color("年份:N", scale=alt.Scale(
-        domain=["2024", "2025"], range=["#e6b47f", "#8cebd5"]), legend=alt.Legend(orient="bottom")))
-    outline = values.mark_line(interpolate="linear-closed", strokeWidth=2).encode(order=order)
-    points = values.mark_point(filled=True, size=65).encode(tooltip=[
-        "轴:N", "年份:N", alt.Tooltip("原值:Q", format=",.2f"), "单位:N", alt.Tooltip("指数:Q", format=".1f")])
-    with st.container(border=True, key="county_radar"):
-        st.subheader("贞丰县 · 内需四维雷达", anchor="county-radar")
-        st.caption("每项以 2024 年为 100。2025 年为花江峡谷大桥通车当年，表中是县域年度变化。")
-        plot, detail = st.columns([1, 1])
-        with plot:
-            st.altair_chart((grid + axes + titles + outline + points).properties(
-                width=410, height=290).configure_view(stroke=None), width="stretch")
-        with detail:
-            st.dataframe(table, hide_index=True)
-            for year in (2024, 2025):
-                source = records.loc[("接待游客", year)]
-                st.link_button(f"{year} 年贞丰县统计公报（转载）", source["url"])
+        table.append({"指标":label,"2024":old["value"],"2025":recent["value"],"单位":old["unit"],
+                      "增幅":recent["value"]/old["value"]-1})
+    with st.container(border=True,key="county_radar"):
+        st.subheader("贞丰县 · 四项指标的年度变化",anchor="county-radar")
+        st.caption("以 2024 年为基期，按 2025 年增幅排序。悬停可查看两年原值。")
+        base=alt.Chart(pd.DataFrame(table)).encode(
+            y=alt.Y("指标:N",sort="-x",title=None),x=alt.X("增幅:Q",axis=alt.Axis(format=".0%"),title="同比变化"),
+            tooltip=["指标:N","2024:Q","2025:Q","单位:N",alt.Tooltip("增幅:Q",format="+.1%")])
+        render_chart((base.mark_rule(color="#88b9ae",size=4).encode(x2=alt.value(0))+
+                      base.mark_circle(size=180,color="#146e60")+
+                      base.mark_text(dx=-8,dy=-13,align="right",fontSize=15,color="#18463f").encode(text=alt.Text("增幅:Q",format="+.1%"))).properties(height=220))
+        with st.expander("两年原值与公报"):
+            st.dataframe(table,hide_index=True)
+            for year in (2024,2025):
+                st.link_button(f"{year} 年贞丰县统计公报（转载）",records.loc[("接待游客",year)]["url"])
 
 
 def county_comparison(observations, opening):
@@ -535,7 +505,7 @@ def county_evidence():
     if spotlight:
         links.append('<a href="#county-visitor-comparison">两岸游客接待对比</a>')
     if show_radar:
-        links.append('<a href="#county-radar">四维雷达图</a>')
+        links.append('<a href="#county-radar">四项指标增幅</a>')
     if links:
         st.html('<nav class="county-jumps" aria-label="数据图表索引">' +
                 "".join(links) + '<a href="#county-trends">县域趋势与横向对比</a></nav>')
@@ -594,14 +564,15 @@ def county_evidence():
             year = st.selectbox("比较年份", common_years, index=len(common_years) - 1, key=f"{key}_cross_year")
             county_bar_chart(current[current["year"] == year], unit, height=235)
         elif current["year"].nunique() > 1:
-            trend = alt.Chart(current).mark_line(point=True).encode(
-                x=alt.X("year:Q", title="年份", axis=alt.Axis(format="d", tickMinStep=1),
-                        scale=alt.Scale(zero=False)),
-                y=alt.Y("value:Q", title=unit, scale=alt.Scale(zero=False)),
-                color=alt.Color("county:N", title="县域"),
-                tooltip=[alt.Tooltip("county:N", title="县域"), alt.Tooltip("year:O", title="年份"),
-                         alt.Tooltip("value:Q", title=unit, format=",.2f")])
-            st.altair_chart(trend.properties(height=300))
+            cells=alt.Chart(current).encode(
+                x=alt.X("year:O",title="观测年份",axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("county:N",title=None),
+                tooltip=["county:N","year:O",alt.Tooltip("value:Q",title=unit,format=",.2f")])
+            matrix=cells.mark_rect(stroke="white",strokeWidth=3).encode(color=alt.Color(
+                "value:Q",title=unit,scale=alt.Scale(range=["#edf5ef","#83c4b6"]),legend=None))
+            labels=cells.mark_text(fontSize=17,color="#123b3a").encode(text=alt.Text("value:Q",format=",.2f"))
+            render_chart((matrix+labels).properties(height=max(110,58*current["county"].nunique())))
+            st.caption("逐年观测矩阵 · 同一指标下，颜色越深数值越大。空白表示缺少该年观测。")
         else:
             county_bar_chart(current, unit, height=235)
         county_comparison(current, opening)
@@ -624,6 +595,14 @@ def county_evidence():
 
 
 def evidence_library():
+    frame=pd.DataFrame(read_rows("county_observations.csv"))
+    st.subheader("县域公开观测覆盖哪些年份？")
+    coverage=frame.groupby(["county","year"],as_index=False).agg(指标数=("indicator","nunique"))
+    tile=alt.Chart(coverage).encode(x=alt.X("year:O",title="年份",axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("county:N",title="县域"),tooltip=["county:N","year:O","指标数:Q"])
+    render_chart((tile.mark_rect(stroke="white",strokeWidth=3).encode(color=alt.Color("指标数:Q",legend=None,
+        scale=alt.Scale(range=["#dcefea","#78b6a8"])))+tile.mark_text(fontSize=16,color="#113b39").encode(text="指标数:Q")).properties(height=max(110,45*coverage["county"].nunique())))
+    st.caption("每格是该县该年有公开记录的指标种数。空白格表示当前资料库暂无记录。")
     official_statistics_view()
     root = DATA.parent
     document = (root / "index.html").read_text(encoding="utf-8")
