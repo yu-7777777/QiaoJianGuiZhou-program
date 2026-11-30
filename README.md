@@ -46,7 +46,7 @@ Streamlit Cloud 中从应用的 Settings 或部署页面的 Advanced settings �
 - `DEEPSEEK_API_KEY`。服务端问答使用该凭据，配置后由提交按钮触发。
 - `DEEPSEEK_MODEL`。可选，默认 `deepseek-flash`。
 - `BRAVE_SEARCH_API_KEY`。可选，用户勾选「同时检索公开网页」时调用。
-- `AMAP_JSAPI_KEY` 和 `AMAP_SERVICE_HOST`。可选，分别为高德 Web JS API 公钥和按高德文档部署的 HTTPS `/_AMapService` 安全代理地址。两项就绪后，高德地图和桥址小窗支持直接滚轮缩放。安全密钥保留在代理端。缺少配置时继续使用高德官方嵌入页，嵌入页的 Ctrl 缩放规则由高德控制。
+- `AMAP_JSAPI_KEY` 和 `AMAP_SERVICE_HOST`。可选，分别为高德 Web JS API 公钥和按高德文档部署的 HTTPS `/_AMapService` 安全代理地址。两项就绪后，高德地图和桥址小窗支持直接滚轮缩放。安全密钥保留在代理端。缺少配置时，高德嵌入页通过本系统的滚轮模式按比例级别重新加载视图。点击「拖动 / 卫星」可切回高德原生操作。
 - `AMAP_WEB_KEY`。可选。需在高德开放平台选择「Web 服务 API」类型，用于在服务端查询、去重并展示 POI。JS API 的 Key 与安全密钥适用于另一种接口。嵌入高德地图和地图查询链接可独立使用。
 
 运行时也可通过同名环境变量配置。问答仅传送主动提交的问题与公开资料摘要，应用对外部 API 请求实施进程级限流。POI 按所选区划分页检索，以高德收录为准。坐标名录 `data/bridge_points.csv` 保存公开资料的 WGS84 参考点及出处；高德标注入口显式指定坐标系。贵州全量桥梁覆盖仍依赖主管部门提供的带坐标桥梁台账。

@@ -89,7 +89,9 @@ button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border
     <span class="map-label">贵州省 · 北 ↑<br>滚轮缩放 · 拖动平移</span>
   </div>
   <div id="amapDirect" hidden></div>
-  <iframe id="amapView" title="高德地图在线嵌入" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
+  <div class="amap-embed" hidden>
+    <iframe id="amapView" title="高德地图在线嵌入" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
   <div class="details">
     <label id="catalogWrap">查桥梁档案<select id="catalog"></select></label>
     <div id="mapDetail" aria-live="polite">
@@ -111,7 +113,7 @@ button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border
   「全部桥位」中，空心点的通车年份待核对。
   <a href="https://datav.aliyun.com/portal/school/atlas/area_selector" target="_blank" rel="noopener noreferrer">区划来源</a>
 </p>
-<p class="foot" id="amapFoot" hidden>高德默认显示贵州全省视野。选择已核对坐标的桥梁可定位桥址。通车时间地图可同时查看全部已收录点位。</p>
+<p class="foot" id="amapFoot" hidden>在高德地图上滚动可缩放。选择档案可定位桥址，切换「拖动 / 卫星」可使用高德原生操作。</p>
 </main>
 <script src="bridge-location.js"></script>
 <script type="application/json" id="timeline-data">__BRIDGE_DATA__</script>
@@ -122,6 +124,7 @@ const positioned = bridges.filter(bridge=>Number.isFinite(bridge.latitude));
 const dated = positioned.filter(bridge=>bridge.year);
 const areaFilter = byId('areaFilter'), allPositions = byId('allPositions');
 const direct=byId('amapDirect');
+const embedded=createBridgeEmbed(byId('amapView'));
 const map = byId('map'), years = byId('years'), play = byId('play');
 const catalog = byId('catalog'), stage = byId('stage'), province = byId('province');
 const pins = new Map();
@@ -247,8 +250,7 @@ function render() {
   link('record',selection.record);
   link('engineering',selection.engineeringSource);
   liveMap?.highlightBridge(selection);
-  const embed=bridgeEmbedUrl(selectedOnline ? selection : null);
-  if (online && !byId('amapView').hidden && byId('amapView').src!==embed) byId('amapView').src=embed;
+  if (online && direct.hidden) embedded.show(selectedOnline ? selection : null);
 }
 byId('amap').onclick = event => {
   stop();
@@ -317,7 +319,7 @@ async function selectMode(next) {
   for(const id of ['map','mapFoot','yearLabel','years','count','play','areaFilter','allPositions']) byId(id).hidden=online;
   byId('amapFoot').hidden=!online;
   if(!online) {
-    byId('amapView').hidden=true;
+    embedded.hide();
     direct.hidden=true;
     liveMap?.destroy();
     liveMap=null;
@@ -326,7 +328,7 @@ async function selectMode(next) {
   }
   const useSdk=Boolean(window.bridgeAmapConfig?.key && window.bridgeAmapConfig?.serviceHost);
   direct.hidden=!useSdk;
-  byId('amapView').hidden=useSdk;
+  if(useSdk) embedded.hide();
   if(useSdk) {
     const result=await mountBridgeMap(direct,null,positioned,bridge=>{
       selection=bridge;
@@ -339,7 +341,6 @@ async function selectMode(next) {
     liveMap=result;
     if(!result) {
       direct.hidden=true;
-      byId('amapView').hidden=false;
     }
   }
   render();

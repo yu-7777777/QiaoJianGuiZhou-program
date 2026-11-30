@@ -61,3 +61,21 @@
 }
 .amap-bridge-dot.selected .amap-bridge-label,.amap-bridge-dot:hover .amap-bridge-label {display:block}
 .amap-bridge-dot .amap-bridge-label {padding:2px 6px;border-radius:4px;background:#eef9f5;box-shadow:0 1px 4px #0004}
+
+.amap-embed {position:relative;min-width:0}
+.amap-embed[hidden],.amap-wheel-surface[hidden] {display:none}
+.amap-wheel-surface {position:absolute;inset:0;outline-offset:-3px}
+.amap-wheel-tools {
+  position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:4px;
+  padding:4px;border:1px solid #517783;border-radius:9px;background:#142b34f5;color:#e1f5ef;
+  box-shadow:0 3px 12px #0b202950;
+}
+.amap-wheel-tools button {
+  min-height:32px;margin:0;padding:3px 8px;border-radius:6px;border:1px solid #557b84;
+  background:#213f49;color:#f0fbf6;font:600 12px/1.3 system-ui;cursor:pointer;
+}
+.amap-wheel-tools button:hover,.amap-wheel-tools button:focus-visible {
+  background:#a1e7d6;color:#142b34;
+}
+.amap-wheel-tools button:disabled {opacity:.45;cursor:default}
+.amap-wheel-tools output {min-width:2ch;text-align:center;font:650 12px system-ui}

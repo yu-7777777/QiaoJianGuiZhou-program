@@ -44,7 +44,7 @@ function bridgePosition(bridge) {
   ];
 }
 const hasBridgePosition = bridge => Number.isFinite(bridge?.longitude) && Number.isFinite(bridge?.latitude);
-window.bridgeEmbedUrl = bridge => {
+function bridgeEmbedUrl(bridge) {
   const located=hasBridgePosition(bridge);
   const [lng,lat]=located ? bridgePosition(bridge).map(value=>value.toFixed(6)) : [106.72,26.79];
   const mode=located ? 'place' : 'view';
@@ -52,7 +52,105 @@ window.bridgeEmbedUrl = bridge => {
     lng,lat,zoom:located ? 15 : 6,platform:'pc',
     ...(located ? {name:bridge.name,address:bridge.counties || bridge.area || '桥址参考坐标'} : {}),
   });
+}
+
+window.createBridgeEmbed = frame => {
+  frame.insertAdjacentHTML('afterend', `
+    <div class="amap-wheel-surface" tabindex="0" role="group"
+         aria-label="高德地图。滚轮或加减键缩放"></div>
+    <div class="amap-wheel-tools" role="group" aria-label="高德地图操作">
+      <button type="button" data-amap-zoom="out" aria-label="缩小高德地图">−</button>
+      <output aria-live="polite"></output>
+      <button type="button" data-amap-zoom="in" aria-label="放大高德地图">＋</button>
+      <button type="button" class="amap-wheel-mode" title="切换到高德原生地图操作"></button>
+    </div>`);
+  const panel = frame.parentElement;
+  const capture = panel.querySelector('.amap-wheel-surface');
+  const mode = panel.querySelector('.amap-wheel-mode');
+  const level = panel.querySelector('output');
+  const zoomIn = panel.querySelector('[data-amap-zoom="in"]');
+  const zoomOut = panel.querySelector('[data-amap-zoom="out"]');
+  const pointer = matchMedia('(any-pointer: fine)');
+  const minZoom = 3, maxZoom = 18;
+  let location, zoom, timer, wheelPixels = 0, native = !pointer.matches;
+
+  function updateMode() {
+    capture.hidden = native;
+    mode.setAttribute('aria-pressed', String(native));
+    mode.textContent = native ? '启用滚轮' : '拖动 / 卫星';
+    mode.title = native ? '滚轮直接缩放，地图以当前桥址或省域中心为基准' : '使用高德原生拖动、卫星图和位置卡片';
+    frame.tabIndex = native ? 0 : -1;
+    frame.inert = !native;
+  }
+
+  function cancelWheel() {
+    clearTimeout(timer);
+    wheelPixels = 0;
+  }
+
+  function render() {
+    const url = new URL(location);
+    url.searchParams.set('zoom', zoom);
+    if (url.href !== frame.src) frame.src = url.href;
+    level.value = String(zoom);
+    level.setAttribute('aria-label', '地图缩放级别 ' + zoom);
+    zoomIn.disabled = zoom >= maxZoom;
+    zoomOut.disabled = zoom <= minZoom;
+  }
+
+  function change(by) {
+    cancelWheel();
+    if (!location) return;
+    zoom = Math.min(maxZoom, Math.max(minZoom, zoom + by));
+    render();
+  }
+
+  panel.addEventListener('wheel', event => {
+    if (native || !location || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? panel.clientHeight : 1;
+    wheelPixels += event.deltaY * factor;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (wheelPixels) change(-Math.sign(wheelPixels) * Math.min(3, Math.max(1, Math.round(Math.abs(wheelPixels) / 100))));
+    }, 150);
+  }, {passive:false});
+  capture.addEventListener('keydown', event => {
+    if (!['+', '=', '-'].includes(event.key)) return;
+    event.preventDefault();
+    change(event.key === '-' ? -1 : 1);
+  });
+  zoomIn.onclick = () => change(1);
+  zoomOut.onclick = () => change(-1);
+  mode.onclick = () => {
+    cancelWheel();
+    native = !native;
+    updateMode();
+  };
+  updateMode();
+
+  return {
+    show(bridge) {
+      const next = bridgeEmbedUrl(bridge);
+      if (next !== location) {
+        cancelWheel();
+        location = next;
+        zoom = Number(new URL(next).searchParams.get('zoom'));
+        render();
+      }
+      panel.hidden = false;
+    },
+    hide() {
+      cancelWheel();
+      location = null;
+      native = !pointer.matches;
+      updateMode();
+      frame.removeAttribute('src');
+      panel.hidden = true;
+    },
+  };
 };
+
 let amapLoader;
 window.mountBridgeMap = async (host, bridge, points=[], onSelect) => {
   const config = window.bridgeAmapConfig;
@@ -112,17 +210,20 @@ window.mountBridgeMap = async (host, bridge, points=[], onSelect) => {
       <form method="dialog"><button aria-label="关闭桥址窗口" autofocus>×</button></form>
     </div>
     <div class="amap-direct" hidden></div>
-    <iframe referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    <div class="amap-embed" hidden>
+      <iframe referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    </div>
     <p class="bridge-location__note" data-location-no-map hidden>这座桥尚未收录可核对坐标，桥梁档案仍可在窗口内查看。</p>
     <dl>
       <div><dt>关联县域</dt><dd data-location-area></dd></div>
       <div><dt>通车年份</dt><dd data-location-year></dd></div>
       <div data-location-coordinates><dt>参考坐标（WGS84）</dt><dd></dd></div>
     </dl>
-    <p class="bridge-location__note">高德加载或要求验证时，仍可查看窗口内的桥梁资料和参考坐标。</p>`;
+    <p class="bridge-location__note">在地图上滚动可缩放。切换「拖动 / 卫星」可使用高德原生操作。</p>`;
   document.body.append(dialog);
 
   const map = dialog.querySelector('iframe');
+  const embedded = createBridgeEmbed(map);
   const direct = dialog.querySelector('.amap-direct');
   let liveMap;
   let request = 0;
@@ -134,7 +235,7 @@ window.mountBridgeMap = async (host, bridge, points=[], onSelect) => {
     liveMap?.destroy();
     liveMap=null;
     direct.hidden=true;
-    map.removeAttribute('src');
+    embedded.hide();
     trigger?.focus({preventScroll:true});
   });
   dialog.addEventListener('click', event => {
@@ -157,8 +258,7 @@ window.mountBridgeMap = async (host, bridge, points=[], onSelect) => {
     map.title = bridge.name + ' · 高德位置图';
     const opening=++request;
     const hasSdk=Boolean(window.bridgeAmapConfig?.key && window.bridgeAmapConfig?.serviceHost &&
-      (located || window.bridgeAmapConfig.coordinates?.[bridge.name]));
-    map.hidden=hasSdk || !located;
+      located);
     dialog.querySelector('[data-location-no-map]').hidden=located;
     dialog.querySelector('.bridge-location__note:last-child').hidden=!located;
     direct.hidden=!hasSdk;
@@ -175,8 +275,7 @@ window.mountBridgeMap = async (host, bridge, points=[], onSelect) => {
         return;
       }
       direct.hidden=true;
-      map.hidden=false;
     }
-    if(located) map.src=bridgeEmbedUrl(bridge);
+    if(located) embedded.show(bridge);
   };
 })();
