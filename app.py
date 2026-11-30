@@ -139,7 +139,7 @@ if not st.session_state.get("entered_system", False):
     .qiao-stats strong {display:block;font-size:clamp(2rem,3.8vw,4rem);font-weight:800;line-height:1.15;color:#b9f4ff;text-shadow:0 2px 6px #10242d,0 0 12px #10242d}
     .qiao-stats small {font-size:clamp(.9rem,1.3vw,1.3rem);font-weight:700}
     .qiao-stats span {display:block;font-size:clamp(.9rem,1.3vw,1.3rem);font-weight:700;color:#fff;margin-top:.6rem;text-shadow:0 2px 5px #10242d,0 0 9px #10242d}
-    .st-key-enter_landing {position:fixed;bottom:clamp(1rem,4vh,2.5rem);left:50%;transform:translateX(-50%);width:min(80vw,24rem);z-index:20}
+    .st-key-enter_landing {position:fixed;bottom:clamp(1rem,4vh,2.5rem);left:50%;transform:translateX(-50%);width:min(80vw,calc(24rem - 4cm));z-index:20}
     .st-key-enter_landing button {width:100%;min-height:3.2rem;background:#16343dee;color:#fff;border:1px solid #80c9cf;border-radius:10px;font-size:1.35rem;font-weight:750}
     .st-key-enter_landing button:hover {background:#24535d;color:white;border-color:#b1f1ed}
     </style>
