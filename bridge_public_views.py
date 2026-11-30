@@ -469,7 +469,12 @@ def county_radar(frame):
                 f'<svg viewBox="0 0 180 80" aria-hidden="true"><path d="M10 61H170" stroke="#abbbb6" stroke-dasharray="3 3"/>'
                 f'<path d="M10 61L170 {y}V61Z" fill="#a8d4c8"/><path d="M10 61L170 {y}" stroke="#176956" stroke-width="3"/></svg>'
                 f'<span>2024　{row["2024"]:,.2f}<br>2025　{row["2025"]:,.2f} {row["单位"]}</span></article>')
-        st.html('<div class="change-cards">'+"".join(cards)+'</div>')
+        def inline_graph(match):
+            image=match.group().replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ',1)
+            data=b64encode(image.encode()).decode()
+            return f'<img style="width:100%;height:90px" alt="" src="data:image/svg+xml;base64,{data}">'
+        import re
+        st.html('<div class="change-cards">'+re.sub(r"<svg .*?</svg>",inline_graph,"".join(cards))+'</div>')
         with st.expander("两年原值与公报"):
             st.dataframe(table,hide_index=True)
             for year in (2024,2025):
