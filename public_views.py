@@ -10,7 +10,7 @@ import streamlit as st
 from streamlit.components.v1 import html
 
 from county_workspace import analysis_export, observed_workspace
-from integrations import DISTRICTS, ask_deepseek, provider_link, search_bridges, setting
+from integrations import DISTRICTS, ask_deepseek, provider_link, search_bridges, search_public_sources, setting
 
 DATA = Path(__file__).resolve().parent / "data"
 
@@ -21,83 +21,73 @@ def read_rows(file):
         return list(csv.DictReader(source))
 
 
-def bridge_timeline(points, connections, engineering):
+def bridge_timeline(catalog, points, connections, engineering, comparisons):
     label_sides = {
-        "北盘江第一桥": "left", "花江峡谷大桥": "left",
-        "六广河大桥": "right", "息黔高速六广河特大桥": "left",
-        "金烽乌江大桥": "up", "乌江江界河大桥": "left", "平塘特大桥": "left",
+        "北盘江第一桥": "right", "花江峡谷大桥": "left", "关兴公路北盘江大桥": "down",
+        "六广河大桥": "down", "息黔高速六广河特大桥": "left",
+        "金烽乌江大桥": "up", "乌江江界河大桥": "left", "平塘特大桥": "right",
     }
+    center = {"lng": "106.7", "lat": "26.6", "platform": "pc"}
+    embed_endpoint = "https://www.amap.com/ssr/embed/search"
     entries = []
-    for point in points:
-        name = point["name"]
+    for record in catalog:
+        name = record["name"]
         connection = connections.get(name, {})
-        if not connection.get("opening"):
-            continue
         details = engineering.get(name)
-        entries.append({
-            **point,
-            "year": int(connection["opening"]),
-            "latitude": float(point["latitude"]), "longitude": float(point["longitude"]),
+        comparison = comparisons.get(name)
+        point = points.get(name)
+        amap = provider_link("https://uri.amap.com/search", keyword=name, view="map", callnative=0)
+        entry = {
+            **record,
+            "year": int(connection["opening"]) if connection.get("opening") else None,
             "labelSide": label_sides.get(name, "right"),
-            "counties": connection["counties"].replace("|", " — "),
-            "engineering": (details["structure"] + " · 最大主跨 " + details["span_m"] + " 米") if details else "",
-            "record": connection["source"],
-            "amap": provider_link("https://uri.amap.com/marker",
-                                  position=f"{point['longitude']},{point['latitude']}",
-                                  name=name, coordinate="wgs84", callnative=0),
-        })
-    entries.sort(key=lambda entry: (entry["year"], entry["name"]))
-    if not entries:
+            "counties": connection.get("counties", "").replace("|", "、"),
+            "scope": connection.get("scope", ""),
+            "engineering": f"{details['structure']} · 主跨 {details['span_m']} 米" if details else "",
+            "engineeringSource": details["engineering_source"] if details else "",
+            "record": connection.get("source", ""),
+            "travel": (f"{comparison['journey']} · 约 {comparison['before_minutes']} → "
+                       f"{comparison['after_minutes']} 分钟（通车报道口径）") if comparison else "",
+            "amap": amap,
+            "embed": provider_link(embed_endpoint, keyword=name, **center),
+        }
+        if point:
+            entry.update(
+                latitude=float(point["latitude"]), longitude=float(point["longitude"]),
+                coordinate_source=point["coordinate_source"],
+                amap=provider_link("https://uri.amap.com/marker",
+                                   position=f"{point['longitude']},{point['latitude']}",
+                                   name=name, coordinate="wgs84", callnative=0),
+            )
+        entries.append(entry)
+    if not any(entry["year"] and "latitude" in entry for entry in entries):
         st.info("地图暂无同时具有坐标和通车年份的记录。")
         return
     template = (DATA.parent / "bridge-timeline.html").read_text(encoding="utf-8")
-    payload = json.dumps(entries, ensure_ascii=False).replace("<", r"\u003c")
-    html(template.replace("__BRIDGE_POINTS__", payload), height=645, scrolling=True, tab_index=0)
+    payload = json.dumps({
+        "bridges": entries,
+        "prefectures": json.loads((DATA / "guizhou_prefectures.json").read_text(encoding="utf-8")),
+        "overview": provider_link(embed_endpoint, keyword="大桥", city="520000",
+                                  geoobj="103.55|24.55|109.65|29.25", **center),
+    }, ensure_ascii=False).replace("<", r"\u003c")
+    html(template.replace("__BRIDGE_DATA__", payload), height=730, scrolling=True, tab_index=0)
 
 
 def bridge_map():
-    st.caption("拖动年份或播放，查看有坐标及通车记录的大桥如何逐年出现。点一座桥可查看资料并前往高德。")
+    st.caption("播放年份看桥梁如何逐年入列，点名称直接查区位和结构。切换高德可浏览周边道路和更多桥梁。")
     catalog = read_rows("bridge_catalog.csv")
-    by_name = {row["name"]: row for row in catalog}
-    points = read_rows("bridge_points.csv")
-    point_by_name = {row["name"]: row for row in points}
-    engineering_by_name = {row["name"]: row for row in read_rows("bridge_details.csv")}
+    points = {row["name"]: row for row in read_rows("bridge_points.csv")}
+    engineering = {row["name"]: row for row in read_rows("bridge_details.csv")}
     connections = {row["bridge"]: row for row in read_rows("bridge_connections.csv")}
-    bridge_timeline(points, connections, engineering_by_name)
-    left, right = st.columns([2, 1])
-    with left:
-        name = st.selectbox(f"桥梁名录 · {len(catalog)} 座", list(by_name), key="chart_bridge")
-    with right:
-        region_label = st.selectbox("高德检索区域", list(DISTRICTS))
-    district = DISTRICTS[region_label]
-    with st.container(border=True):
-        record = by_name[name]
-        st.markdown(f"**{name}**")
-        st.write(record["area"] + (f" · {record['highway']}" if record["highway"] else " · 通道字段待核验"))
-        connection = connections.get(name)
-        if connection and connection["counties"]:
-            st.caption("桥址及通道县域　" + connection["counties"].replace("|", " · "))
-        details = engineering_by_name.get(name)
-        if details:
-            st.write(f"结构为{details['structure']} · 最大主跨 {details['span_m']} 米")
-            st.link_button("工程资料", details["engineering_source"])
-        point = point_by_name.get(name)
-        if point:
-            st.caption(f"WGS84 参考坐标　{point['latitude']}°N · {point['longitude']}°E")
-            st.link_button("坐标出处", point["coordinate_source"])
-            st.link_button("在高德标注桥梁位置", provider_link(
-                "https://uri.amap.com/marker",
-                position=f"{point['longitude']},{point['latitude']}", name=name,
-                coordinate="wgs84", callnative=0,
-            ))
-        st.link_button("按桥名在高德查看及核对周边", provider_link(
-            "https://uri.amap.com/search", keyword=name, view="map", callnative=0,
-        ))
+    comparisons = {row["bridge"]: row for row in read_rows("travel_comparisons.csv")}
+    bridge_timeline(catalog, points, connections, engineering, comparisons)
     api_key = setting("AMAP_WEB_KEY")
     if not api_key:
-        st.caption("点位可在高德打开。扩展区域 POI 查询待配置服务端 Web 服务 Key。")
+        st.caption("高德底图可在上方打开。扩展区域 POI 查询需要服务端 Web 服务 Key。")
         return
     with st.form("amap_places"):
+        region_label = st.selectbox("高德检索区域", list(DISTRICTS))
+        district = DISTRICTS[region_label]
         keyword = st.text_input("检索更多桥梁并查看地址", "大桥", max_chars=50)
         pages = st.selectbox("每市州查询页数", [1, 2, 3], help="每页最多返回 25 条；搜索可能只返回部分桥梁。")
         submitted = st.form_submit_button("查询高德 POI")
@@ -123,13 +113,6 @@ def bridge_map():
             index=selection.selection.rows[0] if selection.selection.rows and selection.selection.rows[0] < len(pois) else 0,
             format_func=lambda poi: f"{poi['name']} · {poi['city']} {poi['district']}",
         )
-        for start in range(0, len(pois), 10):
-            batch = pois[start:start+10]
-            with st.expander(f"高德多点图 · 第 {start//10+1} 组（{len(batch)} 座）"):
-                st.link_button("在高德查看这组桥梁点位", provider_link(
-                    "https://uri.amap.com/marker", markers="|".join(poi["id"] for poi in batch),
-                    src="桥见贵州", callnative=0,
-                ))
         st.markdown(f"**{selected['name']}**")
         st.caption("位置坐标（GCJ-02） "+selected["location"])
         address = selected["address"]
@@ -222,6 +205,7 @@ def county_evidence():
 
 
 def evidence_library():
+    st.write("这里汇集桥梁工程、通行时间和县域统计的资料出处。已收录的通车报道可以说明跨谷通行改善。消费、就业和收入的变化还要结合县域面板与可比县进一步检验。")
     for index, row in enumerate(read_rows("sources.csv"), 1):
         with st.container(border=True):
             st.markdown(f"**[{index}] {row['title']}**")
@@ -231,28 +215,39 @@ def evidence_library():
 
 def ai_view():
     st.subheader("DeepSeek 资料问答")
-    st.caption("仅将你主动提交的问题和系统公开资料发往 DeepSeek。县域文件不发送给 DeepSeek。")
+    st.caption("提交的问题与公开资料会发送给 DeepSeek。县域上传文件仅用于当前会话分析。")
     key = setting("DEEPSEEK_API_KEY")
     if not key:
-        st.info("在线问答待配置服务端密钥。下方可使用离线知识库。")
+        st.info("在线问答待配置服务端密钥。下方可查离线知识库。")
         return
+    search_key = setting("BRAVE_SEARCH_API_KEY")
     with st.form("deepseek"):
-        question = st.text_area("向 DeepSeek 提问", max_chars=500,
-                                placeholder="例如：22 亿元工程造价和旅游综合收入来自哪里？")
-        submitted = st.form_submit_button("查询公开资料")
+        question = st.text_area("向 DeepSeek 提问", max_chars=300,
+                                placeholder="例如，花江峡谷大桥通车后，公开报道记录了哪些变化？")
+        include_web = st.checkbox("同时检索公开网页", disabled=not search_key,
+                                  help="会把本次问题发送给网页搜索服务。需要配置 BRAVE_SEARCH_API_KEY。")
+        submitted = st.form_submit_button("查资料")
     if submitted and question.strip():
         sources = read_rows("sources.csv")
+        if include_web and search_key:
+            try:
+                with st.spinner("正在查找公开网页"):
+                    sources += search_public_sources(question.strip(), search_key)
+            except (requests.RequestException, ValueError):
+                st.warning("网页检索暂时不可用，本次使用系统收录资料。")
         context = "\n".join(f"[{i}] {row['title']}：{row['summary']}"
                             for i, row in enumerate(sources, 1))
         try:
-            with st.spinner("DeepSeek 正在检索资料"):
-                st.session_state.deepseek_answer = ask_deepseek(question.strip(), context, key)
+            with st.spinner("DeepSeek 正在整理资料"):
+                answer = ask_deepseek(question.strip(), context, key)
+            st.session_state.deepseek_result = (answer, sources)
         except (requests.RequestException, ValueError, KeyError, IndexError) as error:
-            st.session_state.pop("deepseek_answer", None)
+            st.session_state.pop("deepseek_result", None)
             st.error(str(error) if isinstance(error, ValueError) and not isinstance(error, requests.RequestException)
                      else "DeepSeek 暂时无法响应，请稍后再试。")
-    if answer := st.session_state.get("deepseek_answer"):
+    if result := st.session_state.get("deepseek_result"):
+        answer, sources = result
         st.write(answer)
         with st.expander("资料编号与原文链接"):
-            for i, row in enumerate(read_rows("sources.csv"), 1):
+            for i, row in enumerate(sources, 1):
                 st.link_button(f"[{i}] {row['title']}", row["url"])

@@ -1,24 +1,28 @@
 """Streamlit navigation for the local bridge data visualizations."""
 
+from base64 import b64encode
 from pathlib import Path
 import re
 
 import streamlit as st
 from streamlit.components.v1 import html
 
-from public_views import ai_view, bridge_map, county_evidence, evidence_library
+from public_views import ai_view, bridge_map, county_evidence, evidence_library, read_rows
 
 TITLE = "桥见贵州——从山地通达性到县域内需"
 ECONOMY = "桥通县域"
+PURPOSE = "作品导读"
+EVIDENCE = "数据来源与发现"
 
 ROOT = Path(__file__).resolve().parent
 PAGES = {
     "首页总览": (3, 820),
+    PURPOSE: None,
     "桥梁图鉴": (0, 820),
-    "通道地图": (1, 740),
+    "通道地图": None,
     ECONOMY: (2, 900),
     "桥梁问答": (4, 520),
-    "数据与结论": (5, 700),
+    EVIDENCE: (5, 700),
 }
 
 
@@ -38,6 +42,8 @@ def load_visualizations() -> str:
         inline_script,
         document,
     )
+    reference = b64encode((ROOT / "huajiang-reference.jpg").read_bytes()).decode("ascii")
+    document = document.replace('src="huajiang-reference.jpg"', f'src="data:image/jpeg;base64,{reference}"')
     css = (ROOT / "atlas.css").read_text(encoding="utf-8")
     document = document.replace('<link rel="stylesheet" href="atlas.css">', f"<style>{css}</style>")
     return document.replace(
@@ -45,7 +51,7 @@ def load_visualizations() -> str:
         """<style>
         body {min-height:0}
         header, footer {display:none}
-        main {padding:0 14px 16px}
+        main {width:100%;max-width:none;padding:0 2px 16px}
         .dashboard {padding-top:20px}
         .dashboard .moduleGrid, .heroCopy [data-view], .heroCopy h1 {display:none}
         .home-visual {width:100%;height:100dvh;max-width:none;padding:0}
@@ -79,10 +85,10 @@ def render_page(index: int, height: int) -> None:
         document = document.replace("<main>", '<main class="home-visual">', 1)
         document = document.replace(
             '<div id="heroDock"></div>',
-            """<div id="heroDock"></div><div class="home-specs">
-            <div><strong>23 座</strong><span>桥梁名录</span></div>
+            f"""<div id="heroDock"></div><div class="home-specs">
+            <div><strong>{len(read_rows("bridge_catalog.csv"))} 座</strong><span>桥梁名录</span></div>
             <div><strong>1,420 米</strong><span>花江峡谷大桥主跨</span></div>
-            <div><strong>60 条</strong><span>县域公开观测</span></div>
+            <div><strong>{len(read_rows("county_observations.csv"))} 条</strong><span>县域公开观测</span></div>
             </div>""",
             1,
         )
@@ -92,9 +98,30 @@ def render_page(index: int, height: int) -> None:
 st.set_page_config(page_title=TITLE, layout="wide", initial_sidebar_state="collapsed")
 st.html("""
 <style>
-[data-testid="stMainBlockContainer"] {max-width:84rem;padding-top:3.1rem}
-[data-testid="stButtonGroup"] {padding:.5rem .6rem;background:#142a32;border:1px solid #284b53;border-radius:14px}
-[data-testid="stButtonGroup"] button {font-weight:600}
+[data-testid="stMainBlockContainer"] {
+    width:100%;max-width:none;padding:3.1rem clamp(.65rem,2vw,2rem) 1.2rem
+}
+[data-testid="stButtonGroup"] {
+    padding:.30rem .38rem;background:#142a32;border:1px solid #34535a;border-radius:12px
+}
+[data-testid="stButtonGroup"] button {
+    font-weight:600;white-space:nowrap;letter-spacing:.025em
+}
+[data-testid="stButtonGroup"] button[aria-pressed="true"] {
+    background:#8be0cd;color:#0b3033;border-color:#8be0cd
+}
+.home-lead {color:#bed3d2;font-size:clamp(.79rem,1.27vw,1rem);line-height:1.45;margin:0}
+.purpose-card {
+    min-height:min(54vh,32rem);display:grid;align-content:center;gap:clamp(1rem,3vw,2rem);
+    background:radial-gradient(ellipse at 85% 30%,#265760 0,transparent 52%),#152c34;
+    border:1px solid #40636c;border-radius:18px;padding:clamp(1.25rem,5vw,5rem);
+}
+.purpose-card h2 {
+    font-family:"Noto Serif CJK SC","Songti SC",serif;font-weight:650;
+    font-size:clamp(2.2rem,5.3vw,5.4rem);letter-spacing:-.04em;line-height:1.12;padding:0
+}
+.purpose-card p {max-width:47rem;color:#d0e4df;font-size:clamp(1rem,1.4vw,1.23rem);margin:0;line-height:1.8}
+.purpose-card strong {color:#a4ecdc}
 .section-lead {color:#b8d0d0;line-height:1.75;max-width:62rem;margin:.15rem 0 1.25rem}
 .contest-track {color:#8de2d2;font-size:.83rem;letter-spacing:.09em;margin:0}
 .stApp:has(.home-screen) [data-testid="stHeader"] {background:transparent;pointer-events:none}
@@ -113,29 +140,52 @@ st.html("""
 .stApp:has(.home-screen) iframe[title="st.iframe"] {height:100%!important;display:block}
 @media(max-width:550px){
     .stApp:has(.home-screen) [data-testid="stButtonGroup"]{padding:.12rem}
-    .stApp:has(.home-screen) [data-testid="stButtonGroup"] button{font-size:.82rem;min-height:2rem}
+    .stApp:has(.home-screen) [data-testid="stButtonGroup"] button{font-size:.78rem;min-height:1.72rem}
 }
 
 </style>
 """)
 st.html('<p class="contest-track">贵州高校统计信息可视化大赛 · 内需扩容提质发展成果</p>')
 st.title(TITLE)
-section = st.segmented_control("系统导航", list(PAGES), default="首页总览",
+if "section" not in st.session_state:
+    st.session_state.section = "首页总览"
+section = st.segmented_control("系统导航", list(PAGES), key="section",
                                selection_mode="single", label_visibility="collapsed") or "首页总览"
 
 if section == "首页总览":
     st.html('<span class="home-screen" aria-hidden="true"></span>')
+    st.html('<p class="home-lead">一座桥让两岸更近。路变短之后，沿线县的出行、消费和就业发生了什么变化？</p>')
+elif section == PURPOSE:
+    st.html("""
+    <article class="purpose-card">
+      <h2>越过峡谷之后</h2>
+      <p>北盘江把两岸隔成一段漫长的山路。花江峡谷大桥通车后，按公开报道的跨谷路段口径，约两小时的车程缩短到了约两分钟。<strong>这段省下的时间，会怎样改变县城和乡镇的一天？</strong></p>
+      <p>《桥见贵州》从一座桥的结构和建设出发，沿着它接通的道路追踪出行、物流、旅游消费和居民收入。我们把桥址、通车时间和县域公开统计放在一起，看看基础设施投资如何改变人的出行选择，又是否给沿线带来新的消费与就业机会。</p>
+    </article>
+    """)
 elif section == ECONOMY:
     st.header("桥通县域 · 内需效应观察")
-    st.html('<p class="section-lead">以桥梁为单位追踪两岸及通道沿线。先比较同一路段的通行成本，再看县域消费、旅游和收入的年度变化。公开报道能回答哪些路程缩短，统计面板则帮助判断哪些变化值得进一步检验。</p>')
+    st.html('<p class="section-lead">以桥梁为单位追踪两岸及通道沿线。先比较同一路段的出行时间，再对照各县在通车前后的消费、旅游和收入。图表标明数据出处，并区分已观察到的变化和待检验的影响。</p>')
 else:
     st.header(section)
 
 native_views = {"通道地图": bridge_map, ECONOMY: county_evidence,
-                "桥梁问答": ai_view, "数据与结论": evidence_library}
+                "桥梁问答": ai_view, EVIDENCE: evidence_library}
 if section in native_views:
     native_views[section]()
 
-if section != "通道地图":
-    code, viewport_height = PAGES[section]
-    render_page(code, viewport_height)
+if page := PAGES[section]:
+    render_page(*page)
+
+
+def go_to_next(target):
+    st.session_state.section = target
+
+
+pages = list(PAGES)
+next_page = pages[(pages.index(section) + 1) % len(pages)]
+_, advance = st.columns([1, 1], vertical_alignment="center")
+with advance:
+    with st.container(horizontal=True, horizontal_alignment="right"):
+        st.button("返回首页 ↗" if next_page == pages[0] else f"下一模块 · {next_page} →",
+                  on_click=go_to_next, args=(next_page,), type="secondary", key="advance")

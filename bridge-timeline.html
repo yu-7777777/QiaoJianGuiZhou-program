@@ -1,107 +1,228 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>贵州桥梁通车地图</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101e25;color:#edf8f5;font:15px/1.5 system-ui,sans-serif}button,input{font:inherit}button{cursor:pointer}
-.atlas{border:1px solid #365760;border-radius:18px;overflow:hidden;background:#132932}
-.controls{display:flex;gap:18px;align-items:center;padding:14px 20px;border-bottom:1px solid #355760}
-.year{font-size:32px;color:#8bf2d6;font-weight:750;font-variant-numeric:tabular-nums;line-height:1}
-.controls input{flex:1;min-width:70px;accent-color:#8bf2d6}.controls button{color:#122b30;background:#8bf2d6;border:0;border-radius:9px;padding:.55rem .9rem;white-space:nowrap}
-#count{min-width:5em;color:#afc6c9}.map{height:clamp(310px,55vh,465px);position:relative;background:radial-gradient(ellipse at 55% 40%,#204a4c,#132930 70%);isolation:isolate}
-.grid{position:absolute;inset:0;pointer-events:none;overflow:hidden}.grid i{position:absolute;border:0 solid #57757a3d}.grid .meridian{height:100%;border-left-width:1px}.grid .parallel{width:100%;border-top-width:1px}
-.grid span{position:absolute;color:#a0bbb4;font-size:11px;white-space:nowrap}.meridian span{top:8px;left:4px}.parallel span{left:6px;top:3px}
-.map-label{position:absolute;top:12px;right:15px;color:#9bbdb9;font-size:12px}
-.pin{position:absolute;transform:translate(-50%,-50%);padding:0;color:#f1faf7;background:#8cf1d3;border:2px solid #143734;width:15px;height:15px;border-radius:50%;z-index:1;box-shadow:0 0 0 1px #5aa991}
-.pin>span{position:absolute;font-size:.82rem;left:16px;top:-5px;padding:0 5px;background:#112a2eea;border-radius:4px;white-space:nowrap;pointer-events:none}
-.pin[data-label-side="left"]>span{left:auto;right:16px}
-.pin[data-label-side="up"]>span{left:auto;right:0;top:-23px}
-.pin[data-label-side="down"]>span{left:auto;right:0;top:11px}
+*{box-sizing:border-box}
+body{margin:0;background:#101e25;color:#e8f5f1;font:15px/1.5 system-ui,sans-serif}
+button,input,select{font:inherit}button,select{cursor:pointer}
+.atlas{border:1px solid #365760;border-radius:18px;overflow:hidden;background:#142832}
+.controls{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid #355760}
+.modes{display:flex;gap:4px}
+button,select{color:#dbefea;background:#173640;border:1px solid #3b616b;border-radius:7px;padding:.43rem .72rem}
+button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border-color:#93e4d2}
+.year{font-size:29px;color:#9cebd8;font-weight:750;font-variant-numeric:tabular-nums}
+.controls input{flex:1;min-width:54px;accent-color:#8bf2d6}
+#count{min-width:4.85em;color:#b4cacd}
+#map{height:clamp(325px,59vh,484px);position:relative;display:grid;place-items:center;
+ background:radial-gradient(ellipse at 50% 45%,#1f444a,#10262f 71%);overflow:hidden}
+#stage{position:relative}
+#province,#pinLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#province path{fill:#235359;stroke:#619592;stroke-width:.85;vector-effect:non-scaling-stroke}
+#province path:nth-child(2n){fill:#254d55}
+#province text{fill:#afd1cb;opacity:.75;font-size:13px;text-anchor:middle;dominant-baseline:middle}
+.map-label{position:absolute;top:12px;right:15px;color:#b7d1cc;font-size:12px;text-align:right;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-50%);padding:0;color:#fff;background:#8cf1d3;border:2px solid #142f34;
+ width:14px;height:14px;border-radius:50%;z-index:1;box-shadow:0 0 0 1px #6eaf9f;pointer-events:auto}
+.pin span{position:absolute;left:13px;top:-6px;padding:1px 4px;color:#f2fbf9;background:#102a31f2;border-radius:4px;white-space:nowrap;font-size:11px;pointer-events:none}
+.pin[data-side="left"] span{left:auto;right:13px}
+.pin[data-side="up"] span{left:auto;right:0;top:-20px}
+.pin[data-side="down"] span{left:auto;right:0;top:12px}
 .pin:hover,.pin:focus-visible,.pin[aria-pressed="true"]{z-index:3;background:#ffc981;box-shadow:0 0 0 3px #ffc98166}
-.pin.new{border-color:#ffe0a6;background:#ef9950;animation:appear .6s ease-out}
-@keyframes appear{from{box-shadow:0 0 0 12px #ffc98166}to{box-shadow:0 0 0 1px #5aa991}}
-.details{padding:14px 20px;min-height:100px;border-top:1px solid #355760}
-.details h2{margin:0;color:#effaf6;font-size:20px}.details p{color:#a8c4c4;margin:3px 0 8px}.details a{color:#97e9d6;margin-right:14px;font-size:.88rem}.foot{color:#a0bdbc;margin:10px 2px 0;font-size:13px}
+.pin.new{border-color:#ffe0a6;background:#ef9950;animation:appear .65s ease-out}
+@keyframes appear{from{box-shadow:0 0 0 13px #ffc98166}to{box-shadow:0 0 0 1px #5aa991}}
+#amapView{width:100%;height:clamp(325px,59vh,484px);display:block;border:0;background:#dce5df}
+.details{display:grid;grid-template-columns:1fr minmax(180px,26%);gap:12px 24px;padding:12px 18px;border-top:1px solid #355760;min-height:132px}
+.details h2{margin:0;color:#effaf6;font-size:20px}
+.details p{color:#b3cccb;margin:2px 0;font-size:13px}
+.details a,.foot a{color:#97e9d6;margin-right:12px;font-size:.87rem}
+#mapDetail,#catalogWrap{min-width:0}
+#catalogWrap{display:grid;align-content:start;gap:5px}
+#catalog{width:100%;max-width:100%}
+.foot{color:#a8c1c1;margin:7px 2px 0;font-size:12px}
 [hidden]{display:none!important}
-@media(max-width:650px){.controls{padding:10px;gap:8px}.year{font-size:24px}.pin>span{font-size:10px;padding:0 2px}.pin{width:12px;height:12px}.details{padding:10px}}
+@media(max-width:730px){
+.controls{flex-wrap:wrap;padding:8px 11px;gap:6px 10px}
+.modes{width:100%}.year{font-size:24px}
+.details{grid-template-columns:1fr;padding:10px;gap:7px}
+#catalogWrap{grid-row:1;grid-template-columns:auto minmax(0,1fr);align-items:center}
+.pin{width:11px;height:11px}.pin span{font-size:10px;padding:0 3px}
+.pin:nth-child(n) span{display:none}
+.pin:is(:focus-visible,:hover,[aria-pressed="true"],.new) span{display:block}
+}
 @media(prefers-reduced-motion:reduce){.pin.new{animation:none}}
 </style>
 <section class="atlas">
- <div class="controls"><output class="year" id="yearLabel"></output><input aria-label="通车年份" type="range" id="years" step="1"><output id="count"></output><button type="button" id="play">播放年份</button></div>
- <div id="map" class="map" aria-label="贵州桥梁通车坐标图"><div class="grid" aria-hidden="true"></div><span class="map-label">WGS84 · 北 ↑</span></div>
- <div class="details"><h2 id="bridgeName"></h2><p id="bridgeDescription"></p><a id="amap" target="_blank" rel="noopener noreferrer">在高德看桥址</a><a id="coords" target="_blank" rel="noopener noreferrer">坐标出处</a><a id="record" target="_blank" rel="noopener noreferrer">通车与区位资料</a></div>
+  <div class="controls">
+    <div class="modes" role="group" aria-label="地图视图">
+      <button type="button" id="historyMode" aria-pressed="true">通车时间地图</button>
+      <button type="button" id="amapMode" aria-pressed="false">高德实景底图</button>
+    </div>
+    <output class="year" id="yearLabel" for="years"></output>
+    <input aria-label="通车年份" type="range" id="years" step="1">
+    <output id="count" for="years"></output>
+    <button type="button" id="play">播放年份</button>
+  </div>
+  <div id="map" aria-label="贵州全省桥梁通车地图">
+    <div id="stage">
+      <svg id="province" viewBox="0 0 670 540" aria-hidden="true"></svg>
+      <div id="pinLayer"></div>
+    </div>
+    <span class="map-label">贵州省 · 北 ↑<br>九个市州</span>
+  </div>
+  <iframe id="amapView" title="高德地图在线嵌入" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
+  <div class="details">
+    <div id="mapDetail" aria-live="polite">
+      <h2 id="bridgeName"></h2>
+      <p id="bridgeDescription"></p>
+      <p id="bridgeRole"></p>
+      <p id="bridgeTravel"></p>
+      <a id="amap" target="_blank" rel="noopener noreferrer">在高德打开</a>
+      <a id="coords" target="_blank" rel="noopener noreferrer">坐标出处</a>
+      <a id="record" target="_blank" rel="noopener noreferrer">区位出处</a>
+      <a id="engineering" target="_blank" rel="noopener noreferrer">工程出处</a>
+    </div>
+    <label id="catalogWrap">查桥梁档案<select id="catalog"></select></label>
+  </div>
 </section>
-<p class="foot">显示已核对坐标和通车年份的桥梁。截至所选年份，已通车点位累计保留。</p>
-<script type="application/json" id="timeline-data">__BRIDGE_POINTS__</script>
+<p class="foot" id="mapFoot">通车年份和坐标齐备的桥梁随年份累计显示。轮廓用于项目展示。
+  <a href="https://datav.aliyun.com/portal/school/atlas/area_selector" target="_blank" rel="noopener noreferrer">区划来源</a>
+</p>
+<p class="foot" id="amapFoot" hidden>高德展示当前位置和周边收录点。选择桥梁档案可切换查询地点。<a id="amapStandalone" target="_blank" rel="noopener noreferrer">打开高德地图</a></p>
+<script type="application/json" id="timeline-data">__BRIDGE_DATA__</script>
 <script>
 const byId = id => document.getElementById(id);
-const bridges = JSON.parse(byId('timeline-data').textContent);
+const {bridges, prefectures, overview} = JSON.parse(byId('timeline-data').textContent);
+const dated = bridges.filter(bridge => bridge.year && bridge.latitude !== undefined);
 const map = byId('map'), years = byId('years'), play = byId('play');
-const mapBounds = {west:104.15,east:108.15,north:27.85,south:25.05};
-const x = value => (value-mapBounds.west)/(mapBounds.east-mapBounds.west)*100;
-const y = value => (mapBounds.north-value)/(mapBounds.north-mapBounds.south)*100;
-for (const [axis, values] of [['meridian',[105,106,107,108]],['parallel',[26,27]]]) {
-  for (const value of values) {
-    const line = document.createElement('i'), label = document.createElement('span');
-    line.className = axis;
-    line.style[axis==='meridian'?'left':'top'] = (axis==='meridian'?x(value):y(value))+'%';
-    label.textContent = value+'°'+(axis==='meridian'?'E':'N');
-    line.append(label);
-    map.querySelector('.grid').append(line);
+const catalog = byId('catalog'), stage = byId('stage'), province = byId('province');
+const pins = new Map();
+const svg = 'http://www.w3.org/2000/svg';
+const mapWidth=670, mapHeight=540;
+const x = lon => (lon-103.5)*103;
+const y = lat => (29.32-lat)*119;
+for (const district of prefectures) {
+  const path = document.createElementNS(svg,'path');
+  const data = district.polygons.flatMap(polygon => polygon.map(ring =>
+    ring.map(([lon,lat],i) => (i?'L':'M')+x(lon).toFixed(1)+','+y(lat).toFixed(1)).join('')+'Z')).join('');
+  path.setAttribute('d',data);
+  path.setAttribute('fill-rule','evenodd');
+  province.append(path);
+}
+for (const district of prefectures) {
+  const label = document.createElementNS(svg,'text');
+  label.setAttribute('x',x(district.center[0]));
+  label.setAttribute('y',y(district.center[1])-8);
+  label.textContent=district.name;
+  province.append(label);
+}
+function fitMap(){
+  const scale=Math.min(map.clientWidth/mapWidth,map.clientHeight/mapHeight);
+  if(scale>0) {
+    stage.style.width=mapWidth*scale+'px';
+    stage.style.height=mapHeight*scale+'px';
   }
 }
-
-const earliest = Math.min(...bridges.map(bridge=>bridge.year));
-const latest = Math.max(...bridges.map(bridge=>bridge.year));
-years.min = earliest;
-years.max = latest;
-years.value = latest;
-let selection = bridges.find(bridge=>bridge.name==='花江峡谷大桥') ?? bridges.at(-1);
+new ResizeObserver(fitMap).observe(map);
+const first = Math.min(...dated.map(bridge => bridge.year));
+const last = Math.max(...dated.map(bridge => bridge.year));
+years.min = first;
+years.max = last;
+years.value = last;
+let selection = bridges[0];
 let timer = null;
+let online = false;
+let selectedOnline = false;
 
 for (const bridge of bridges) {
+  catalog.add(new Option(bridge.name,bridge.name));
+  if (!dated.includes(bridge)) continue;
   const pin = document.createElement('button'), label = document.createElement('span');
   pin.type = 'button';
   pin.className = 'pin';
-  pin.dataset.labelSide = bridge.labelSide;
-  pin.style.left = x(bridge.longitude)+'%';
-  pin.style.top = y(bridge.latitude)+'%';
-  pin.setAttribute('aria-label', bridge.name+'，'+bridge.year+' 年通车');
+  pin.dataset.side = bridge.labelSide;
+  pin.style.left = x(bridge.longitude)/mapWidth*100+'%';
+  pin.style.top = y(bridge.latitude)/mapHeight*100+'%';
+  pin.setAttribute('aria-label',bridge.name+'，'+bridge.year+' 年通车');
   label.textContent = bridge.name;
   pin.append(label);
-  pin.onclick = () => {selection = bridge; render();};
-  bridge.pin = pin;
-  map.append(pin);
+  pin.onclick = () => {selection = bridge;selectedOnline = true;stop();render();};
+  pins.set(bridge,pin);
+  byId('pinLayer').append(pin);
 }
-
+function link(id,url) {
+  const anchor=byId(id);
+  anchor.hidden=!url;
+  if(url) anchor.href=url;
+}
 function render() {
   const year = Number(years.value);
-  const visible = bridges.filter(bridge=>bridge.year<=year);
-  if (!visible.includes(selection)) selection = visible.at(-1);
+  const visible = dated.filter(bridge => bridge.year<=year);
   byId('yearLabel').textContent = String(year);
   byId('count').textContent = '累计 '+visible.length+' 座';
-  for (const bridge of bridges) {
-    bridge.pin.hidden = bridge.year > year;
-    bridge.pin.classList.toggle('new',bridge.year===year);
-    bridge.pin.setAttribute('aria-pressed',String(bridge===selection));
+  for (const [bridge,pin] of pins) {
+    pin.hidden = bridge.year>year;
+    pin.classList.toggle('new',bridge.year===year);
+    pin.setAttribute('aria-pressed',String(bridge===selection));
   }
-  byId('bridgeName').textContent = selection.name;
-  byId('bridgeDescription').textContent = [selection.year+' 年通车',selection.counties,selection.engineering].filter(Boolean).join(' · ');
-  byId('amap').href = selection.amap;
-  byId('coords').href = selection.coordinate_source;
-  byId('record').href = selection.record;
+  catalog.value=selection.name;
+  byId('bridgeName').textContent=selection.name;
+  byId('bridgeDescription').textContent=[
+    selection.year && selection.year+' 年通车', selection.area, selection.highway, selection.engineering,
+  ].filter(Boolean).join(' · ');
+  byId('bridgeRole').textContent=selection.counties ?
+    '关联县域 '+selection.counties+'。'+selection.scope+'。' : selection.scope;
+  byId('bridgeTravel').textContent=selection.travel;
+  link('amap',selection.amap);
+  link('coords',selection.coordinate_source);
+  link('record',selection.record);
+  link('engineering',selection.engineeringSource);
+  const embed=selectedOnline ? selection.embed : overview;
+  if (online && byId('amapView').src!==embed) byId('amapView').src=embed;
+  link('amapStandalone',selection.amap);
 }
+catalog.onchange = () => {
+  selection = bridges.find(bridge=>bridge.name===catalog.value);
+  stop();
+  selectedOnline = true;
+  if (!online && pins.has(selection) && selection.year>Number(years.value)) years.value=selection.year;
+  render();
+};
 function stop() {
-  clearInterval(timer);timer = null;play.textContent = '播放年份';
+  clearInterval(timer);
+  timer = null;
+  play.textContent = '播放年份';
+}
+function followYear() {
+  const year = Number(years.value);
+  const visible = dated.filter(bridge=>bridge.year<=year);
+  const newest = visible.reduce((prev,bridge)=>!prev || bridge.year>=prev.year ? bridge : prev,null);
+  if (newest && (newest.year===year || selection.year>year || !pins.has(selection))) selection=newest;
+  render();
 }
 play.onclick = () => {
-  if(timer!==null){stop();return;}
-  if(Number(years.value)===latest){years.value=earliest;render();}
+  if(timer!==null) {stop();return;}
+  if(Number(years.value)===last) {years.value=first;followYear();}
   play.textContent = '暂停';
   timer = setInterval(()=>{
     years.value = Number(years.value)+1;
-    render();
-    if(Number(years.value)===latest)stop();
-  },650);
+    followYear();
+    if(Number(years.value)===last) stop();
+  },700);
 };
-years.oninput = () => {stop();render();};
+years.oninput = () => {stop();followYear();};
+function selectMode(next) {
+  stop();
+  online=next;
+  byId('historyMode').setAttribute('aria-pressed',String(!online));
+  byId('amapMode').setAttribute('aria-pressed',String(online));
+  for(const id of ['map','mapFoot','yearLabel','years','count','play']) byId(id).hidden=online;
+  for(const id of ['amapView','amapFoot']) byId(id).hidden=!online;
+  render();
+}
+byId('historyMode').onclick=()=>selectMode(false);
+byId('amapMode').onclick=()=>selectMode(true);
 render();
-</script></html>
+</script>
+</html>

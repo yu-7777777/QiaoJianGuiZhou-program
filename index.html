@@ -5,8 +5,23 @@
 <button data-view="1"><small>区位</small><strong>通道地图</strong><span>六个桥址与五向通道</span></button>
 <button data-view="2"><small>影响</small><strong>桥通县域</strong><span>建设投资、桥旅消费与县域对照</span></button>
 <button data-view="4"><small>检索</small><strong>桥梁问答</strong><span>24 个离线问题</span></button>
-<button data-view="5"><small>证据</small><strong>数据与结论</strong><span>核验口径与接入路径</span></button></div></section>
-<section id="atlas"><div class="sectionHead"><h2>桥梁图鉴</h2><button id="tripLink">跟一趟车过峡谷</button></div><div id="atlasDock"><div class="frame"><canvas id="hero" aria-label="花江峡谷大桥三维互动模型"></canvas><canvas id="scene" aria-label="可拖动旋转的峡谷桥梁结构示意"></canvas><div class="caption"><small id="tag"></small><h2 id="name"></h2></div><div id="angles"><button data-shot="0">地貌剖面</button><button data-shot="1">钢桁梁近景</button><button data-shot="2">车辆受力演示</button></div><span class="hint">拖动旋转 · 三维结构示意</span><div class="tools"><select id="part" aria-label="高亮构件"><option>全桥视图</option><option>索系</option><option>桥塔</option><option>桥面</option></select><button id="play"></button></div></div></div><div class="rail" id="rail"></div><aside id="profile"></aside><div class="bridge-actions"><a id="spanSource" target="_blank" rel="noopener noreferrer">主跨出处</a><a data-amap target="_blank" rel="noopener noreferrer">在高德查看桥址</a></div>
+<button data-view="5"><small>证据</small><strong>数据来源与发现</strong><span>核验口径与接入路径</span></button></div></section>
+<section id="atlas"><div class="sectionHead"><h2>桥梁图鉴</h2><button id="tripLink">跟一趟车过峡谷</button></div><div id="atlasDock"><div class="frame"><canvas id="hero" aria-label="花江峡谷大桥三维互动模型"></canvas><button type="button" id="photoOpen" class="photoOpen">实桥影像</button>
+<dialog id="bridgePhoto" aria-label="花江峡谷大桥实拍">
+  <button type="button" id="photoClose" aria-label="关闭实拍">×</button>
+  <figure><img src="huajiang-reference.jpg" alt="花江峡谷大桥实拍，桥梁横跨峡谷，两岸连接公路" decoding="async" loading="lazy">
+  <figcaption>花江峡谷大桥实拍 · Glabb · 图像缩放展示 · <a href="https://commons.wikimedia.org/wiki/File:Huajiang_Canyon_Bridge2.JPG" target="_blank" rel="noopener">原图及署名</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></figcaption></figure>
+</dialog><canvas id="scene" aria-label="可拖动旋转的峡谷桥梁结构示意"></canvas><div class="caption"><small id="tag"></small><h2 id="name"></h2></div><div id="angles" role="group" aria-label="花江大桥视图">
+<button type="button" data-shot="0">峡谷全景</button>
+<button type="button" data-shot="1">地貌剖面</button>
+<button type="button" data-shot="2">结构近景</button>
+<button type="button" data-shot="3">传力演示</button>
+</div><div id="heroZoom" class="heroZoom" role="group" aria-label="三维视图缩放">
+<button type="button" id="zoomIn" aria-label="放大">＋</button>
+<button type="button" id="zoomOut" aria-label="缩小">−</button>
+<button type="button" id="resetView" aria-label="重置视图">↺</button>
+</div><output class="heroMeasure" id="spanMeasure" hidden>主跨 1,420 米</output>
+<output class="heroMeasure" id="depthMeasure" hidden>桥面至水面 625 米</output><span class="hint">拖动旋转 · 三维结构示意</span><div class="tools"><select id="part" aria-label="高亮构件"><option>全桥视图</option><option>索系</option><option>桥塔</option><option>桥面</option></select><button id="play"></button></div></div></div><div class="rail" id="rail"></div><aside id="profile"></aside><div class="bridge-actions"><a id="spanSource" target="_blank" rel="noopener noreferrer">主跨出处</a><a data-amap target="_blank" rel="noopener noreferrer">在高德查看桥址</a></div>
 <section id="bridgeStats" class="panel"><div class="sectionHead"><div><h3>六桥主跨排行</h3><p>按通车年份查看累计入列桥梁，点排行榜打开档案。</p></div><button id="playYears" type="button" aria-pressed="false">播放时间轴</button></div>
 <label class="yearTrack" for="bridgeYear"><span>2009</span><input id="bridgeYear" type="range" min="2009" max="2025" value="2025"><span>2025</span></label><div class="yearEvents" id="yearEvents" aria-label="有桥梁通车的年份"></div><p id="yearSummary" aria-live="polite"></p><ol id="bridgeRank" class="bridgeRank"></ol><small>六座桥的主跨均有公开出处。档案中的其余字段以各自核验状态为准。</small></section><section id="types" class="panel"><h3>四类桥型</h3><div id="typeButtons"></div><p id="typeText"></p></section></section><section id="journey"><div class="journeyHead"><div><small>花江峡谷大桥　 /　 关岭—贞丰</small><h2 id="journeyTitle">跟一趟车，过峡谷。</h2></div><button id="restart" hidden>重走这趟路</button></div>
 <svg id="journeyArt" viewBox="0 0 1000 300" role="img" aria-label="两岸间绕行与跨桥路线的侧视示意图"><defs><linearGradient id="skywash" x2="0" y2="1"><stop stop-color="#e1e6d6"/><stop offset="1" stop-color="#fcdfbb"/></linearGradient></defs><rect width="1000" height="300" fill="url(#skywash)"/><g id="vista"><circle cx="733" cy="68" r="38" fill="#f7c49d"/><g id="ridges"></g><g id="bridgeInk"></g><text x="65" y="99">关岭一侧</text><text x="851" y="99">贞丰一侧</text></g><g id="plot"></g><path id="routeInk" fill="none" stroke="#ad4534" stroke-width="3.8" stroke-linecap="round"/><g id="traveller"><rect x="-9" y="-8" width="18" height="7" rx="2" fill="#9b3329"/><path d="M-5 -8l2 -4h7l3 4" fill="#64352a"/><circle cx="-5" cy="-1" r="2" /><circle cx="5" cy="-1" r="2"/></g></svg>
@@ -42,7 +57,7 @@
 <label>车辆运行成本（元/公里，不含时间成本）<input name="rate" type="number" min="0" max="10000" step="any" value="0.8" required></label>
 </form><dl id="costResults" class="costResults"></dl><small>按 365 天外推，仅计输入车流对应的时间与车辆运行成本。旅游消费与县域产出另行衡量。</small></article>
 <article class="econCard"><h4>如何接入县域面板</h4><code>Y_it = α + β·(Treat_i × Post_t) + γX_it + μ_i + λ_t + ε_it</code><p>按县和年份匹配同口径指标，控制县和年份固定效应以及可用协变量。节点县与腹地县分别估计，检验同期交通建设及其他政策的影响。</p><p>正式估计需报告样本、基期、聚类标准误及 95% 置信区间。花江大桥于 2025 年通车，完整的通车后四年年度窗口仍待积累。</p></article>
-</div></section><section id="qaPanel" class="panel" hidden><h2>桥梁问答</h2><p>选择收录问题，或输入桥名和问题查询离线知识库。</p><select id="library" aria-label="收录问题"></select><form id="query"><input id="question" aria-label="输入问题" placeholder="例如：鸭池河大桥的主跨是多少？" required><button>提问</button></form><p id="answer" aria-live="polite"></p><small>工程参数取自《桥见贵州·一座桥的经济账》方案 v2 桥梁表。模型按桥型绘制，地形为程序生成。经济测算仅用于演示方法。</small></section><section id="sources" class="panel" hidden><h2>数据与结论</h2><div id="evidence"></div><details><summary>精模制作与 Unity 扩展路径</summary><h3>从工程模型到网页</h3><p>Blender 按桥塔、主缆、吊索和钢桁梁拆分构件，导出 glTF 或其二进制形式 GLB。SketchUp 可用兼容导出器生成 glTF，也可与 Revit 一样先导出 FBX，再到 Blender 校正单位、坐标轴和材质，减面后导出 GLB。花江峡谷大桥已采用 Blender → GLB → Three.js。</p><h3>Unity 局部场景 · 接入方案</h3><p>将 FBX 导入 Unity，只制作桥塔或钢桁梁施工局部。用户打开该场景时，再异步加载本地托管的 WebGL 构建。子页面就绪后通过 postMessage 通知 H5；H5 核验来源窗口和同源地址，再发送桥梁及构件标识，子页面调用 Unity 实例切换视角。</p><p>WebAssembly、纹理与场景数据会增大包体积、首次加载时间和内存占用。接入时需实测压缩后大小与低配设备加载时间，使用本地 HTTP 服务演示。本次演示包使用 Three.js，Unity 为后续扩展。</p></details></section></main><footer>桥见贵州　/　贵州高校统计信息可视化大赛 · 内需扩容提质发展成果</footer><script>
+</div></section><section id="qaPanel" class="panel" hidden><h2>桥梁问答</h2><p>选择收录问题，或输入桥名和问题查询离线知识库。</p><select id="library" aria-label="收录问题"></select><form id="query"><input id="question" aria-label="输入问题" placeholder="例如：鸭池河大桥的主跨是多少？" required><button>提问</button></form><p id="answer" aria-live="polite"></p><small>工程参数取自《桥见贵州·一座桥的经济账》方案 v2 桥梁表。模型按桥型绘制，地形为程序生成。经济测算仅用于演示方法。</small></section><section id="sources" class="panel" hidden><h2>数据来源与发现</h2><div id="evidence"></div><details><summary>精模制作与 Unity 扩展路径</summary><h3>从工程模型到网页</h3><p>Blender 按桥塔、主缆、吊索和钢桁梁拆分构件，导出 glTF 或其二进制形式 GLB。SketchUp 可用兼容导出器生成 glTF，也可与 Revit 一样先导出 FBX，再到 Blender 校正单位、坐标轴和材质，减面后导出 GLB。花江峡谷大桥已采用 Blender → GLB → Three.js。</p><h3>Unity 局部场景 · 接入方案</h3><p>将 FBX 导入 Unity，只制作桥塔或钢桁梁施工局部。用户打开该场景时，再异步加载本地托管的 WebGL 构建。子页面就绪后通过 postMessage 通知 H5；H5 核验来源窗口和同源地址，再发送桥梁及构件标识，子页面调用 Unity 实例切换视角。</p><p>WebAssembly、纹理与场景数据会增大包体积、首次加载时间和内存占用。接入时需实测压缩后大小与低配设备加载时间，使用本地 HTTP 服务演示。本次演示包使用 Three.js，Unity 为后续扩展。</p></details></section></main><footer>桥见贵州　/　贵州高校统计信息可视化大赛 · 内需扩容提质发展成果</footer><script>
 const $=id=>document.getElementById(id);
 const bridges=[
 ['花江峡谷大桥','悬索桥',1420,'2025.09','关岭—贞丰','六安高速',0,40,74],
@@ -53,7 +68,7 @@ const bridges=[
 ['平塘特大桥','三塔斜拉桥',550,'2019.12','平塘','平罗高速',3,76,77]];
 let current=0,page=3,angle=.32,moving=!matchMedia('(prefers-reduced-motion: reduce)').matches,t=0;
 function buttons(box,items,fn){items.forEach((s,i)=>{let b=document.createElement('button');b.innerHTML=s;b.onclick=()=>fn(i);$(box).append(b)})}
-buttons('nav',['总览','桥梁图鉴','通道地图','桥通县域','桥梁问答','数据与结论'],i=>openView([3,0,1,2,4,5][i]));
+buttons('nav',['总览','桥梁图鉴','通道地图','桥通县域','桥梁问答','数据来源与发现'],i=>openView([3,0,1,2,4,5][i]));
 buttons('rail',bridges.map(b=>'<small>'+b[1]+'</small>'+b[0]),selectBridge);
 buttons('map',bridges.map(b=>'● '+b[0]),i=>{page=0;selectBridge(i);$('atlas').scrollIntoView({block:'start'})});
 function selectBridge(i){current=i;$('answer').textContent='';refresh()}

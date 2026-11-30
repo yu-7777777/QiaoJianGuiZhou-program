@@ -1,92 +1,399 @@
-(()=>{
-const canvas=$('hero'),hint=document.querySelector('.hint'),buttons=[...$('angles').children];
-let renderer;
-try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true})}catch(e){canvas.hidden=true;$('angles').hidden=true;return}
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.17;
-const world=new THREE.Scene(),camera=new THREE.PerspectiveCamera(38,1,.1,1100);
-world.fog=new THREE.FogExp2(0x244751,.00085);
-world.add(new THREE.HemisphereLight(0xd9efff,0x667466,1.25));
-const sun=new THREE.DirectionalLight(0xffdfb7,2.55);
-sun.position.set(-86,134,62);
-world.add(sun);
-const rim=new THREE.DirectionalLight(0x93dedf,1.1);
-rim.position.set(80,44,-80);
-world.add(rim);
-const raw=Uint8Array.from(atob($('asset').textContent),x=>x.charCodeAt(0)),dv=new DataView(raw.buffer),len=dv.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(raw.subarray(20,20+len))),start=28+len;
-const colors={Truss:0xb74433,Rail:0xcfd6cd,MainCable:0xa74438,Hangers:0x7f5448,Tower:0xd9dbce,Anchorage:0xa3ab9f,Road:0x33393d,Markings:0xf3dfab},parts={};
-function attr(id){let acc=doc.accessors[id],view=doc.bufferViews[acc.bufferView],ctor={5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[acc.componentType],size={SCALAR:1,VEC3:3}[acc.type];return new THREE.BufferAttribute(new ctor(raw.buffer,start+(view.byteOffset||0)+(acc.byteOffset||0),acc.count*size),size)}
-for(let mesh of doc.meshes){let mat=new THREE.MeshStandardMaterial({color:colors[mesh.name],roughness:mesh.name==="Truss"?.48:.81,metalness:mesh.name==="Truss"?.24:.02,side:THREE.DoubleSide});parts[mesh.name]=mat;for(let p of mesh.primitives){let geo=new THREE.BufferGeometry();geo.setAttribute('position',attr(p.attributes.POSITION));geo.setIndex(attr(p.indices));geo.computeVertexNormals();world.add(new THREE.Mesh(geo,mat))}}
-function channelCenter(z){return 10*Math.sin(z*.018)}
-function height(x,z){
-  const distance=Math.abs(x-channelCenter(z));
-  const wall=THREE.MathUtils.smoothstep(distance,12,76);
-  const rock=2.1*Math.sin(x*.21+z*.07)+1.1*Math.cos(z*.43-x*.29)+.6*Math.sin(z*.87+x*.85);
-  const shoulder=Math.max(0,distance-94)*(.25+.13*Math.cos(z*.065));
-  return -64+wall*(55+6*Math.sin(z*.06)+rock)+shoulder;
-}
-const ground=new THREE.PlaneGeometry(226,78,180,62);
-ground.rotateX(-Math.PI/2);
-const pts=ground.attributes.position,cols=[];
-const rockColor=new THREE.Color(0x887e67), foliageColor=new THREE.Color(0x335b4a), stone=new THREE.Color();
-for(let i=0;i<pts.count;i++){
-  const x=pts.getX(i), z=pts.getZ(i), rawHeight=height(x,z);
-  const y=rawHeight+.28*Math.sin(rawHeight*2.6);
-  pts.setY(i,y);
-  const slope=Math.hypot(height(x+1,z)-rawHeight,height(x,z+1)-rawHeight);
-  const canopy=THREE.MathUtils.clamp(.92-slope*.65+Math.sin(x*.28)*Math.cos(z*.29)*.22,0,1);
-  stone.copy(rockColor).lerp(foliageColor,canopy);
-  stone.offsetHSL(.009*Math.sin(z+x),0,.029*Math.cos(rawHeight*1.25)+.022*Math.sin(x*19+z*23));
-  cols.push(stone.r,stone.g,stone.b);
-}
-ground.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
-ground.computeVertexNormals();
-world.add(new THREE.Mesh(ground,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96})));
-const waterGeometry=new THREE.PlaneGeometry(226,78);
-const waterMaterial=new THREE.MeshStandardMaterial({color:0x28696d,roughness:.34,metalness:.18});
-const ripple=document.createElement('canvas');
-ripple.width=ripple.height=128;
-const ctx=ripple.getContext('2d');
-ctx.fillStyle='#808080';ctx.fillRect(0,0,128,128);
-for(let i=0;i<42;i++){
-  const y=(i*29)%128;
-  ctx.strokeStyle=i%2?'#9a9a9a':'#686868';
-  ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(41,y+5,86,y-5,128,y);ctx.stroke();
-}
-const waves=new THREE.CanvasTexture(ripple);
-waves.wrapS=waves.wrapT=THREE.RepeatWrapping;
-waves.repeat.set(8,12);
-waterMaterial.bumpMap=waves;
-waterMaterial.bumpScale=.12;
-const water=new THREE.Mesh(waterGeometry,waterMaterial);
-water.rotation.x=-Math.PI/2;water.position.y=-61;world.add(water);
-// Exposed edges of the relief show schematic limestone layers.
-const edgeVertices=[],edgeColors=[];
-function edgePoint(x,z,fraction){
- const h=height(x,z);
- const top=h+.28*Math.sin(h*2.6);
- return [x,-68+(top+68)*fraction,z];
-}
-for(const [x,z,dx,dz,count] of [[-113,-39,1,0,226],[-113,39,1,0,226],[-113,-39,0,1,78],[113,-39,0,1,78]]){
- for(let i=0;i<count;i++)for(let j=0;j<18;j++){
-  const left=x+i*dx,front=z+i*dz;
-  const a=edgePoint(left,front,j/18),b=edgePoint(left+dx,front+dz,j/18);
-  const c=edgePoint(left+dx,front+dz,(j+1)/18),d=edgePoint(left,front,(j+1)/18);
-  const tone=new THREE.Color([0x495953,0x59615a,0x58625b,0x657069][j%4]);
-  for(const point of [a,b,c,a,c,d]){edgeVertices.push(...point);edgeColors.push(tone.r,tone.g,tone.b)}
- }
-}
-const cut=new THREE.BufferGeometry();cut.setAttribute('position',new THREE.Float32BufferAttribute(edgeVertices,3));cut.setAttribute('color',new THREE.Float32BufferAttribute(edgeColors,3));cut.computeVertexNormals();world.add(new THREE.Mesh(cut,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide})));
-const car=new THREE.Group();function block(l,h,w,y,color){let m=new THREE.Mesh(new THREE.BoxGeometry(l,h,w),new THREE.MeshStandardMaterial({color}));m.position.y=y;car.add(m)}block(2,.38,.82,.69,0xe9ba54);block(.98,.35,.73,1,0x283e42);world.add(car);car.position.z=1;
-let shot=0,az=.49,el=.26,dist=248,target=new THREE.Vector3(0,-11,0),focus=new THREE.Vector3(),clock=0,prev=0,drag=null,size='',stage=-1;
-const sequence=[['Road','车辆荷载作用于桥面'],['Truss','钢桁加劲梁分配局部荷载'],['Hangers','吊索受拉，将荷载传至主缆'],['MainCable','主缆受拉，将索力传向塔顶和两岸'],['Tower','桥塔承压，将荷载传给基础'],['Anchorage','锚碇抵抗主缆端部拉力']];
-function highlight(names){for(let [n,m] of Object.entries(parts))m.emissive.setHex(names.includes(n)?0xda7323:0)}
-function choose(i){shot=i;az=[-.33,.87,.22][i];el=[.32,-.16,.20][i];dist=[197,17,219][i];focus.set(i===1?17:0,i===1?-1.25:-20,0);stage=-1;clock=0;$('part').value='全桥视图';highlight([]);buttons.forEach((b,j)=>b.classList.toggle('on',i===j));hint.textContent=i===2?sequence[0][1]:'拖动环绕 · 滚轮缩放 · 桥型复原示意';if(i===2){moving=true;$('play').textContent='Ⅱ 暂停'}}
-buttons.forEach((b,i)=>b.onclick=()=>choose(i));$('part').addEventListener('change',()=>{if(current)return;const part=$('part').selectedIndex;if(shot===2)choose(0);$('part').selectedIndex=part;highlight([[],['Hangers','MainCable'],['Tower'],['Road']][part])});
-window.syncHero=()=>{canvas.hidden=!!current;$('scene').hidden=!current;$('angles').hidden=!!current;if(current)hint.textContent='拖动旋转 · 三维结构示意';else if(shot!==2)hint.textContent='拖动环绕 · 滚轮缩放 · 桥型复原示意'};
-canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(drag){az-=(e.clientX-drag[0])*.008;el=Math.max(-.35,Math.min(1.25,el+(e.clientY-drag[1])*.005));drag=[e.clientX,e.clientY]}};canvas.onpointerup=canvas.onpointercancel=()=>drag=null;canvas.onwheel=e=>{e.preventDefault();dist=Math.min(450,Math.max(6,dist*Math.exp(e.deltaY*.001)))};
-choose(0);target.copy(focus);camera.position.set(-65,45,176);window.heroReady=true;syncHero();
-function draw(ms){requestAnimationFrame(draw);let dt=Math.min(.05,(ms-prev)/1000);prev=ms;if((page!==0&&page!==3)||current||document.hidden)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(size!==w+','+h){size=w+','+h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}if(moving){clock+=dt;waves.offset.y=clock*.014;if(!drag&&shot===0)az+=dt*.005}if(shot===2){let n=Math.floor(clock/2.3)%6;if(stage!==n){stage=n;highlight([sequence[n][0]]);hint.textContent=sequence[n][1]}}
-car.position.x=shot===1?17+6*Math.sin(clock*.5):(-58+(clock*5)%120);target.lerp(focus,.08);let radius=dist*(shot!==1?Math.max(1,1.65/camera.aspect):1);camera.position.lerp(new THREE.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(radius).add(target),.075);camera.lookAt(target);renderer.render(world,camera)}requestAnimationFrame(draw);
+(() => {
+  const canvas = $('hero');
+  const frame = canvas.closest('.frame');
+  const hint = frame.querySelector('.hint');
+  const views = [...$('angles').querySelectorAll('button')];
+  const photo = $('bridgePhoto');
+  $('photoOpen').onclick = () => photo.showModal();
+  $('photoClose').onclick = () => photo.close();
+  photo.addEventListener('click', event => {
+    if(event.target===photo) photo.close();
+  });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  } catch {
+    canvas.hidden = true;
+    $('angles').hidden = true;
+    $('heroZoom').hidden = true;
+    $('photoOpen').onclick = () => photo.showModal();
+    window.syncHero = () => {$('photoOpen').hidden=Boolean(current);};
+    return;
+  }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.localClippingEnabled = true;
+
+  const world = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1, .2, 1400);
+  world.fog = new THREE.FogExp2(0x8ea5a8, .00235);
+  world.add(new THREE.HemisphereLight(0xc5e4ff, 0x596b56, 1.33));
+  const sun = new THREE.DirectionalLight(0xffdfb7, 2.55);
+  sun.position.set(-86,134,62);
+  world.add(sun);
+  const rim = new THREE.DirectionalLight(0x9ccfff, .64);
+  rim.position.set(80,44,-80);
+  world.add(rim);
+
+  const bridge = new THREE.Group();
+  world.add(bridge);
+  const raw = Uint8Array.from(atob($('asset').textContent), x => x.charCodeAt(0));
+  const jsonSize = new DataView(raw.buffer).getUint32(12, true);
+  const model = JSON.parse(new TextDecoder().decode(raw.subarray(20,20+jsonSize)));
+  const colors = {Truss:0x3b86b8,Rail:0xb8c7d1,MainCable:0x9eafb4,Hangers:0x9aa7a7,
+    Tower:0xd2d1c1,Anchorage:0x9f9f8c,Road:0x404750,Markings:0xf1e4c4};
+  const materials = {};
+  const pickable = [];
+  function attribute(index) {
+    const accessor = model.accessors[index];
+    const view = model.bufferViews[accessor.bufferView];
+    const Typed = {5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[accessor.componentType];
+    const size = {SCALAR:1,VEC3:3}[accessor.type];
+    const offset = 28 + jsonSize + (view.byteOffset || 0) + (accessor.byteOffset || 0);
+    return new THREE.BufferAttribute(new Typed(raw.buffer, offset, accessor.count * size), size);
+  }
+  for (const piece of model.meshes) {
+    const steel = piece.name === 'Truss';
+    const material = new THREE.MeshStandardMaterial({color:colors[piece.name],
+      roughness:steel ? .47 : .82, metalness:steel ? .26 : .05, side:THREE.DoubleSide});
+    materials[piece.name] = material;
+    for (const primitive of piece.primitives) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', attribute(primitive.attributes.POSITION));
+      geometry.setAttribute('normal', attribute(primitive.attributes.NORMAL));
+      geometry.setIndex(attribute(primitive.indices));
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = piece.name;
+      bridge.add(mesh);
+      pickable.push(mesh);
+    }
+  }
+
+  const riverLevel = -62.5;
+  const cutZ = 8;
+  const clip = new THREE.Plane(new THREE.Vector3(0,0,-1),cutZ);
+  const gorge = z => 18*Math.sin(z*.014) + 3*Math.sin(z*.045);
+  function terrainHeight(x,z) {
+    const offset = x-gorge(z);
+    const distance = Math.abs(offset);
+    const side = Math.sign(offset);
+    const bank = THREE.MathUtils.smoothstep(distance, 7, 18);
+    const wall = THREE.MathUtils.smoothstep(distance, 15, 78+side*7);
+    const hills = THREE.MathUtils.smoothstep(distance, 88, 160);
+    const broad = 10*Math.sin(z*.031+side*1.92) + 4*Math.cos(x*.098+z*.12);
+    const facets = 2.7*Math.sin(x*.23+z*.15) + 1.1*Math.cos(z*.43-x*.29) +
+      .65*Math.sin(z*.81+x*.69);
+    const approach = 1-THREE.MathUtils.smoothstep(Math.abs(z), 2, 13);
+    const base = -65+bank*6+wall*(48+broad+facets)+hills*(16+9*Math.sin(z*.035+x*.039));
+    return THREE.MathUtils.lerp(base, -.68 + Math.min(5, (distance-109)*.07),
+      approach * THREE.MathUtils.smoothstep(distance, 88, 109));
+  }
+  const ground = new THREE.PlaneGeometry(580, 630, 310, 273);
+  ground.rotateX(-Math.PI/2);
+  const points = ground.attributes.position;
+  const soil = new THREE.Color(0x8a7a64), forest = new THREE.Color(0x345446);
+  const bare = new THREE.Color(0xaf9f8d), color = new THREE.Color();
+  const shades = [];
+  for (let i=0;i<points.count;i++) {
+    const x = points.getX(i), z = points.getZ(i), y = terrainHeight(x,z);
+    points.setY(i, y);
+    const slope = Math.hypot(terrainHeight(x+1,z)-y, terrainHeight(x,z+1)-y);
+    const foliage = THREE.MathUtils.clamp(.93-slope*.56+.20*Math.sin(x*.33)*Math.sin(z*.37),0,1);
+    color.copy(soil).lerp(bare, THREE.MathUtils.clamp((slope-.8)*.5,0,.75)).lerp(forest,foliage);
+    color.offsetHSL(.012*Math.sin(x*.14+z*.17), .02*Math.sin(z+x),
+      .036*Math.sin(y*.87+z*.22) + .029*Math.sin(x*19+z*23));
+    shades.push(color.r,color.g,color.b);
+  }
+  ground.setAttribute('color', new THREE.Float32BufferAttribute(shades,3));
+  ground.computeVertexNormals();
+  const landMaterial = new THREE.MeshStandardMaterial({vertexColors:true, roughness:1});
+  world.add(new THREE.Mesh(ground, landMaterial));
+
+  let seed = 44289;
+  function random() {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+    return seed/4294967296;
+  }
+  const canopyMaterial = new THREE.MeshStandardMaterial({roughness:1, color:0xffffff});
+  const trees = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),canopyMaterial,6500);
+  const stem = new THREE.Object3D();
+  const treeColors = [0x2b4636,0x405b3d,0x354e3d,0x50694b,0x334d45].map(hex=>new THREE.Color(hex));
+  let treeCount=0;
+  for(let i=0;i<11400 && treeCount<6500;i++) {
+    const x=(random()-.5)*460, z=(random()-.5)*448, y=terrainHeight(x,z);
+    if (Math.abs(x-gorge(z))<21 || (Math.abs(z)<5 && Math.abs(x)>80)) continue;
+    const slope=Math.hypot(terrainHeight(x+1,z)-y,terrainHeight(x,z+1)-y);
+    if(slope>1.8 || random()<.26+slope*.19) continue;
+    const scale=.45+random()*1.2;
+    stem.position.set(x,y+.43*scale,z);
+    stem.scale.set(scale,scale*(.75+random()*.62),scale);
+    stem.rotation.y=random()*6.28;
+    stem.updateMatrix();
+    trees.setMatrixAt(treeCount,stem.matrix);
+    trees.setColorAt(treeCount++,treeColors[Math.floor(random()*treeColors.length)]);
+  }
+  trees.count=treeCount;
+  world.add(trees);
+
+  const waterTexture = document.createElement('canvas');
+  waterTexture.width = waterTexture.height = 128;
+  const waterContext = waterTexture.getContext('2d');
+  waterContext.fillStyle='#808080';
+  waterContext.fillRect(0,0,128,128);
+  for(let i=0;i<37;i++) {
+    const row=(i*29)%128;
+    waterContext.strokeStyle=i%2 ? '#929292' : '#707070';
+    waterContext.beginPath();
+    waterContext.moveTo(0,row);
+    waterContext.bezierCurveTo(41,row+6,86,row-6,128,row);
+    waterContext.stroke();
+  }
+  const waves = new THREE.CanvasTexture(waterTexture);
+  waves.wrapS=waves.wrapT=THREE.RepeatWrapping;
+  waves.repeat.set(1,3);
+  const river = new THREE.PlaneGeometry(1,630,1,240);
+  river.rotateX(-Math.PI/2);
+  const riverPoints = river.attributes.position;
+  for(let i=0;i<riverPoints.count;i++) {
+    const z=riverPoints.getZ(i);
+    riverPoints.setXYZ(i,gorge(z)+riverPoints.getX(i)*48,riverLevel,z);
+  }
+  const riverMaterial = new THREE.MeshStandardMaterial({color:0x4d8991,roughness:.36,metalness:.14,
+    bumpMap:waves,bumpScale:.29});
+  world.add(new THREE.Mesh(river, riverMaterial));
+
+  const section = new THREE.Group();
+  world.add(section);
+  const stratumColors = [0x676756,0x53594e,0x757264,0x576258,0x62665b].map(hex=>new THREE.Color(hex));
+  const cutPoints=[], cutColors=[];
+  function cutPoint(x, level) {
+    return [x, THREE.MathUtils.lerp(-80,terrainHeight(x,cutZ),level), cutZ-.016];
+  }
+  for(let x=-290;x<290;x++) {
+    for(let layer=0;layer<14;layer++) {
+      const a=cutPoint(x,layer/14), b=cutPoint(x+1,layer/14);
+      const c=cutPoint(x+1,(layer+1)/14), d=cutPoint(x,(layer+1)/14);
+      const tone=stratumColors[layer%stratumColors.length];
+      for(const vertex of [a,b,c,a,c,d]) {
+        cutPoints.push(...vertex);
+        cutColors.push(tone.r,tone.g,tone.b);
+      }
+    }
+  }
+  const cutGeometry=new THREE.BufferGeometry();
+  cutGeometry.setAttribute('position',new THREE.Float32BufferAttribute(cutPoints,3));
+  cutGeometry.setAttribute('color',new THREE.Float32BufferAttribute(cutColors,3));
+  cutGeometry.computeVertexNormals();
+  section.add(new THREE.Mesh(cutGeometry,new THREE.MeshStandardMaterial({
+    vertexColors:true,side:THREE.DoubleSide,
+  })));
+
+  const dimensions = [
+    {id:'spanMeasure', label:new THREE.Vector3(0,31,7), lines:[
+      [-71.0,26,7,71.0,26,7],[-71,23,7,-71,29,7],[71,23,7,71,29,7],
+    ]},
+    {id:'depthMeasure', label:new THREE.Vector3(17,-30,8.8), lines:[
+      [11,.3,8.8,11,riverLevel,8.8],[8,.3,8.8,14,.3,8.8],[8,riverLevel,8.8,14,riverLevel,8.8],
+    ]},
+  ];
+  const measures = new THREE.LineSegments(
+    new THREE.BufferGeometry().setAttribute('position',
+      new THREE.Float32BufferAttribute(dimensions.flatMap(item=>item.lines.flat()),3)),
+    new THREE.LineBasicMaterial({color:0xffd795,depthTest:false}),
+  );
+  measures.renderOrder=5;
+  section.add(measures);
+
+  const vehicle = new THREE.Group();
+  function vehicleBlock(length,height,width,y,hex) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(length,height,width),
+      new THREE.MeshStandardMaterial({color:hex,roughness:.45}));
+    mesh.position.y=y;
+    vehicle.add(mesh);
+  }
+  vehicleBlock(1.85,.40,.76,.68,0xe3ac65);
+  vehicleBlock(.94,.34,.68,1,0x233846);
+  vehicle.position.z=1.13;
+  world.add(vehicle);
+
+  const partInfo = {
+    Road:'桥面承接车辆荷载，并把荷载传给加劲梁。',
+    Truss:'钢桁加劲梁分散局部荷载，使桥面更稳定。',
+    Hangers:'吊索受拉，将加劲梁上的荷载传给主缆。',
+    MainCable:'主缆受拉，将荷载传给塔顶与两岸锚碇。',
+    Tower:'桥塔把主缆传来的竖向荷载传至基础。',
+    Anchorage:'两岸锚碇抵抗主缆端部的拉力。',
+  };
+  const loadPath = [['Road'],['Truss'],['Hangers'],['MainCable'],['Tower','Anchorage']];
+  const partOptions = [[],['MainCable','Hangers'],['Tower'],['Road','Truss']];
+  const poses = [
+    {az:-.28, el:.32, distance:211, x:0, y:-12},
+    {az:0, el:.012, distance:235, x:0, y:-15},
+    {az:.7, el:.12, distance:48, x:47, y:5},
+    {az:-.20, el:.23, distance:195, x:0, y:-8},
+  ];
+  const focus = new THREE.Vector3();
+  const lookAt = new THREE.Vector3();
+  const cameraGoal = new THREE.Vector3();
+  const projected = new THREE.Vector3();
+  const pickRay = new THREE.Raycaster();
+  const pointers = new Map();
+  let view, azimuth, elevation, distance, elapsed, stage, lastTime, moved, width=0, height=0;
+  let touring=false;
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function highlight(names) {
+    for (const [name, material] of Object.entries(materials)) {
+      material.emissive.setHex(names.includes(name) ? 0xcb792e : 0);
+    }
+  }
+  function choose(next) {
+    view=next;
+    const pose=poses[next];
+    azimuth=pose.az-(next===0 && moving ? .17 : 0);
+    elevation=pose.el+(next===0 && moving ? .045 : 0);
+    distance=pose.distance;
+    focus.set(pose.x,pose.y,0);
+    elapsed=0;
+    stage=-1;
+    touring=next===0 && moving;
+    $('part').selectedIndex=0;
+    highlight([]);
+    section.visible=next===1;
+    for(const material of [landMaterial,riverMaterial,canopyMaterial]) {
+      material.clippingPlanes=section.visible ? [clip] : [];
+      material.needsUpdate=true;
+    }
+    dimensions.forEach(item=>$(item.id).hidden=!section.visible);
+    views.forEach((button,index)=>{
+      button.classList.toggle('on',index===next);
+      button.setAttribute('aria-pressed',String(index===next));
+    });
+    hint.textContent=[
+      '拖动环绕 · 滚轮或双指缩放',
+      '地形剖面示意 · 标注采用通车报道值',
+      '点选桥塔、主缆、吊索或钢桁梁，查看它的作用',
+      '传力原理示意 · '+partInfo.Road,
+    ][next];
+    if (next===3 && !reducedMotion) moving=true;
+    $('play').textContent=moving?'Ⅱ 暂停':'▶ 播放';
+  }
+
+  views.forEach((button,index)=>button.onclick=()=>choose(index));
+  $('part').addEventListener('change',()=>{
+    if (current) return;
+    const part=$('part').selectedIndex;
+    if (view===3) choose(2);
+    $('part').selectedIndex=part;
+    highlight(partOptions[part]);
+    if(part) hint.textContent=partOptions[part].map(name=>partInfo[name]).join(' ');
+  });
+  function zoom(factor) {
+    touring=false;
+    distance=THREE.MathUtils.clamp(distance*factor,12,540);
+  }
+  $('zoomIn').onclick=()=>zoom(.82);
+  $('zoomOut').onclick=()=>zoom(1.22);
+  $('resetView').onclick=()=>choose(view);
+  window.syncHero=()=>{
+    canvas.hidden=Boolean(current);
+    $('scene').hidden=!current;
+    $('angles').hidden=Boolean(current);
+    $('heroZoom').hidden=Boolean(current);
+    $('photoOpen').hidden=Boolean(current);
+    dimensions.forEach(item=>$(item.id).hidden=Boolean(current)||view!==1);
+    if(current) hint.textContent='拖动旋转 · 三维结构示意';
+  };
+  canvas.addEventListener('pointerdown',event=>{
+    if (!pointers.size) moved=0;
+    pointers.set(event.pointerId,[event.clientX,event.clientY]);
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove',event=>{
+    const previous=pointers.get(event.pointerId);
+    if(!previous) return;
+    const dx=event.clientX-previous[0], dy=event.clientY-previous[1];
+    moved+=Math.hypot(dx,dy);
+    pointers.set(event.pointerId,[event.clientX,event.clientY]);
+    if(pointers.size===2) {
+      const other=[...pointers.entries()].find(([id])=>id!==event.pointerId)[1];
+      const before=Math.hypot(previous[0]-other[0],previous[1]-other[1]);
+      const after=Math.hypot(event.clientX-other[0],event.clientY-other[1]);
+      if(after>7) zoom(before/after);
+    } else if(view!==1) {
+      if (moved>3) touring=false;
+      azimuth-=dx*.006;
+      elevation=THREE.MathUtils.clamp(elevation+dy*.004,-.18,1.25);
+    }
+  });
+  canvas.addEventListener('pointerup',event=>{
+    pointers.delete(event.pointerId);
+    if(moved>7 || view!==2 || pointers.size) return;
+    const rect=canvas.getBoundingClientRect();
+    pickRay.setFromCamera({
+      x:(event.clientX-rect.left)/rect.width*2-1, y:1-(event.clientY-rect.top)/rect.height*2,
+    },camera);
+    const hit=pickRay.intersectObjects(pickable).find(item=>partInfo[item.object.name]);
+    if(hit) {
+      highlight([hit.object.name]);
+      hint.textContent=partInfo[hit.object.name];
+    }
+  });
+  canvas.addEventListener('pointercancel',event=>pointers.delete(event.pointerId));
+  canvas.addEventListener('wheel',event=>{
+    event.preventDefault();
+    zoom(Math.exp(event.deltaY*.0013));
+  },{passive:false});
+
+  choose(0);
+  lookAt.copy(focus);
+  camera.position.set(-93,66,184);
+  window.heroReady=true;
+  window.syncHero();
+
+  function draw(time) {
+    requestAnimationFrame(draw);
+    const step=lastTime===undefined ? 0 : Math.min(.05,(time-lastTime)/1000);
+    lastTime=time;
+    if ((page!==0 && page!==3) || current || document.hidden || !canvas.clientHeight) return;
+    const w=canvas.clientWidth, h=canvas.clientHeight;
+    if (w!==width || h!==height) {
+      width=w;height=h;
+      renderer.setSize(width,height,false);
+      camera.aspect=width/height;
+      camera.updateProjectionMatrix();
+    }
+    if (moving) {
+      elapsed+=step;
+      waves.offset.y=elapsed*.013;
+      if(touring) {
+        azimuth=poses[0].az-.17+Math.min(elapsed*.018,.39);
+        elevation=poses[0].el+Math.max(0,.045-elapsed*.004);
+      }
+    }
+    if(view===3) {
+      const nextStage=Math.floor(elapsed/2.05)%loadPath.length;
+      if(stage!==nextStage) {
+        stage=nextStage;
+        highlight(loadPath[stage]);
+        hint.textContent='传力原理示意 · '+loadPath[stage].map(name=>partInfo[name]).join(' ');
+      }
+    }
+    vehicle.position.x=view===2 ? 38+elapsed*4%24 : -99+elapsed*11%198;
+    lookAt.lerp(focus,.085);
+    const radius=distance*Math.max(1,(view===2 ? .82 : 1.58)/camera.aspect);
+    cameraGoal.set(Math.sin(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.cos(azimuth)*Math.cos(elevation));
+    camera.position.lerp(cameraGoal.multiplyScalar(radius).add(lookAt),.075);
+    camera.lookAt(lookAt);
+    camera.updateMatrixWorld();
+    if(view===1) {
+      for(const {id,label} of dimensions) {
+        projected.copy(label).project(camera);
+        $(id).style.left=`${(projected.x+1)*50}%`;
+        $(id).style.top=`${(1-projected.y)*50}%`;
+      }
+    }
+    renderer.render(world,camera);
+  }
+  requestAnimationFrame(draw);
 })();

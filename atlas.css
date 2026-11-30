@@ -13,3 +13,70 @@ main{padding-bottom:30px}main>.panel,#journey,#types{border:1px solid #36545c;bo
  radial-gradient(ellipse at 29% 11%,#5b7777 0%,#365b61 24%,transparent 57%),
  radial-gradient(ellipse at 68% 60%,#25484e,#102830 77%)}
 .frame .caption h2{font-size:clamp(24px,4vw,48px);letter-spacing:-.03em;text-shadow:0 1px 16px #102830ad}.frame .caption small{color:#e1eee9}.frame .caption:after{background:#dfa775}
+
+.frame:has(#hero:not([hidden])) {
+  background:radial-gradient(ellipse at 24% 4%,#e6d2ab4c,transparent 45%),
+    linear-gradient(180deg,#476c86 0%,#779aa9 40%,#abb8b4 64%,#a5b5ab 100%);
+}
+.frame:has(#hero:not([hidden])) .caption {
+  z-index:2;
+  color:#f4f2e8;
+  text-shadow:0 2px 18px #101f2f;
+}
+#hero {touch-action:none}
+#hero:active {cursor:grabbing}
+.heroZoom {
+  position:absolute;z-index:3;right:16px;top:18px;
+  display:grid;overflow:hidden;border:1px solid #deebe96b;border-radius:8px;
+  background:#102a36d9;
+}
+.heroZoom button {
+  padding:0;width:34px;height:32px;border:0;border-radius:0;color:#effaf6;font-size:20px;
+}
+.heroZoom button+button {border-top:1px solid #385964}
+.heroMeasure {
+  position:absolute;z-index:2;transform:translate(-50%,-50%);pointer-events:none;
+  padding:.22em .55em;border:1px solid #e4c18c;border-radius:5px;
+  background:#19343bee;color:#ffe0a8;font:600 clamp(9px,1.1vw,14px) system-ui;white-space:nowrap;
+}
+#spanMeasure {margin-top:-13px}
+#depthMeasure {transform:translate(0,-50%)}
+.frame:has(#hero:not([hidden])) #angles {
+  z-index:3;top:auto;bottom:60px;right:16px;left:auto;
+  padding:5px;gap:4px;border:1px solid #85abaf7a;border-radius:9px;background:#102a36d9;
+}
+.frame:has(#hero:not([hidden])) #angles button {padding:5px 11px;border-color:transparent}
+.frame:has(#hero:not([hidden])) .hint {
+  z-index:2;top:auto;bottom:16px;left:16px;right:auto;max-width:calc(100% - 230px);
+  border-radius:5px;
+}
+.frame:has(#hero:not([hidden])) .tools {z-index:3}
+.home-visual .frame:has(#hero:not([hidden])) .tools select {display:none}
+.home-visual .frame:has(#hero:not([hidden])) .hint {max-width:calc(100% - 104px)}
+.home-visual .frame:has(#hero:not([hidden])) .caption {top:16px;left:16px}
+@media(max-width:620px) {
+  .frame:has(#hero:not([hidden])) #angles {right:8px;bottom:61px}
+  .frame:has(#hero:not([hidden])) #angles button {padding:4px 7px;font-size:12px}
+  .frame:has(#hero:not([hidden])) .hint {bottom:14px;left:8px;font-size:11px}
+  .frame:has(#hero:not([hidden])) .tools {bottom:11px;right:8px}
+  .frame:has(#hero:not([hidden])) .tools button,.frame:has(#hero:not([hidden])) .tools select {padding:5px 8px;font-size:12px}
+  .heroZoom {right:8px;top:12px}
+}
+.photoOpen {
+  position:absolute;top:18px;right:61px;z-index:3;padding:5px 11px;
+  background:#102a36d9;border-color:#a6c4c4;color:#effaf6;border-radius:7px;font-size:13px;
+}
+#bridgePhoto {
+  width:min(91vw,790px);max-height:95%;background:#10252c;color:#e6f5f0;
+  border:1px solid #71908e;border-radius:12px;padding:9px;
+}
+#bridgePhoto::backdrop {background:#0b1a22d9}
+#bridgePhoto figure {margin:0}
+#bridgePhoto img {display:block;width:100%;max-height:75vh;object-fit:contain;border-radius:7px}
+#bridgePhoto figcaption {padding:7px 4px 0;font-size:12px}
+#bridgePhoto a {color:#a0eedb}
+#photoClose {
+  position:absolute;top:15px;right:15px;width:36px;height:36px;padding:0;border-radius:50%;
+  color:#e6f5f0;background:#132b35e8;font-size:22px;
+}
+@media(max-width:620px) {.photoOpen {top:12px;right:50px;font-size:11px;padding:4px 7px}}
