@@ -167,11 +167,21 @@ if not st.session_state.get("entered_system", False):
 
 st.html("""
 <style>
+.stApp, [data-testid="stMain"] {background:linear-gradient(145deg,#101E2B,#142B3B);color:#EDF8FF}
+[data-testid="stSidebar"] {background:linear-gradient(180deg,#172F40,#101E2B)}
+[data-testid="stVerticalBlockBorderWrapper"] {background:#172F40;border:1px solid #36596D;border-radius:14px}
+[data-testid="stMetric"] {background:linear-gradient(145deg,#244657,#172F40)}
+[data-testid="stMetricValue"] {color:#65DCEB}
+[data-testid="stSidebar"] label:has(input:checked) {border-left:3px solid #65DCEB;color:#EDF8FF}
+[data-testid="stMain"] h1,[data-testid="stMain"] h2,[data-testid="stMain"] h3 {color:#EDF8FF}
+[data-testid="stMain"] button[kind="secondary"] {background:#244657;color:#EDF8FF;border-color:#527F94}
+[data-testid="stMain"] button[kind="secondary"]:hover {border-color:#65DCEB;color:#65DCEB}
+
 [data-testid="stMainBlockContainer"] {
     width:100%;max-width:none;padding:3.1rem clamp(.65rem,2vw,2rem) 1.2rem
 }
 [data-testid="stButtonGroup"] {
-    width:100%;padding:.35rem;background:#13262e;border:1px solid #34535a;border-radius:14px
+    width:100%;padding:.35rem;background:#172F40;border:1px solid #34535a;border-radius:14px
 }
 [data-testid="stButtonGroup"] [role="radiogroup"] {
     display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;gap:.25rem;
@@ -185,16 +195,16 @@ st.html("""
 }
 
 [data-testid="stButtonGroup"] button[aria-checked="true"] {
-    background:#8be0cd;color:#0b3033;border-color:#8be0cd
+    background:#65DCEB;color:#0b3033;border-color:#65DCEB
 }
 .home-lead {
-    max-width:62rem;color:#c5d9d7;font-size:clamp(.76rem,1.18vw,1rem);
+    max-width:62rem;color:#D6E8F2;font-size:clamp(.76rem,1.18vw,1rem);
     line-height:1.5;margin:0;
 }
-.home-lead strong {color:#a4ecdc;margin-right:.55em}
+.home-lead strong {color:#65DCEB;margin-right:.55em}
 [data-testid="stVerticalBlockBorderWrapper"] {border-color:#36545c;border-radius:14px}
 .st-key-county_radar [data-testid="stVegaLiteChart"] {max-width:440px;margin-inline:auto}
-.section-lead {color:#b8d0d0;line-height:1.75;max-width:62rem;margin:.15rem 0 1.25rem}
+.section-lead {color:#B9D1E1;line-height:1.75;max-width:62rem;margin:.15rem 0 1.25rem}
 .contest-track {
     color:#a5ebdd;font-size:clamp(.76rem,1.2vw,.96rem);line-height:1.6;
     display:flex;flex-wrap:wrap;column-gap:.5em;margin:0;
@@ -207,7 +217,7 @@ st.html("""
 }
 .stApp:has(.module-screen) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]
     > :is(.st-key-site_nav,:has(.st-key-site_nav)) {
-    position:sticky;top:0;z-index:40;background:#101e25;padding:.35rem 0 .45rem;
+    position:sticky;top:0;z-index:40;background:#101E2B;padding:.35rem 0 .45rem;
 }
 .stApp:has(.module-screen) [data-testid="stHeader"] {background:transparent;pointer-events:none}
 .stApp:has(.module-screen) [data-testid="stToolbar"] {pointer-events:auto}
@@ -215,7 +225,7 @@ st.html("""
 [data-testid="stMain"] {scroll-padding-top:6.5rem}
 .county-jumps {display:flex;flex-wrap:wrap;gap:.45rem .75rem}
 .county-jumps a {
-    border:1px solid #42676d;border-radius:999px;padding:.3rem .78rem;color:#a4ecdc;
+    border:1px solid #42676d;border-radius:999px;padding:.3rem .78rem;color:#65DCEB;
     text-decoration:none;font-size:.875rem;
 }
 .county-jumps a:is(:hover,:focus-visible) {background:#25464f;color:#e5fcf4}
@@ -227,10 +237,10 @@ st.html("""
 .st-key-module_advance {width:min(100%,35rem);margin:0 auto}
 .st-key-module_advance button {
     width:100%;min-height:3rem;border-radius:12px;border-color:#527f83;
-    background:#1b3a43;color:#e3f6ef;font-weight:650;
+    background:#244657;color:#EDF8FF;font-weight:650;
 }
 .st-key-module_advance button:hover,.st-key-module_advance button:focus-visible {
-    background:#a1e7d6;color:#123036;border-color:#a1e7d6;
+    background:#65DCEB;color:#123036;border-color:#65DCEB;
 }
 .stApp:has(.home-screen) .st-key-module_advance button {min-height:2.35rem}
 @media(max-width:760px) {
@@ -267,12 +277,12 @@ st.html("""
 if st.session_state.get("section") not in PAGES:
     st.session_state.section = "首页总览"
 st.html("""<style>
-[data-testid="stSidebar"] {background:#142832;border-right:1px solid #34515d}
+[data-testid="stSidebar"] {background:#172F40;border-right:1px solid #36596D}
 [data-testid="stSidebar"] [role="radiogroup"] {gap:.55rem}
 [data-testid="stSidebar"] [role="radiogroup"] label {padding:.55rem .4rem;border-radius:8px}
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {background:#254c54}
-[data-testid="stMetric"] {background:#1a3540;border:1px solid #34515d;border-radius:10px;padding:1rem}
-[data-testid="stMetricValue"] {color:#9ce8dd}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {background:#244657}
+[data-testid="stMetric"] {background:#244657;border:1px solid #36596D;border-radius:10px;padding:1rem}
+[data-testid="stMetricValue"] {color:#65DCEB}
 </style>""")
 with st.sidebar:
     st.title("桥见贵州")
@@ -322,11 +332,11 @@ if section == "首页总览":
             indicator = st.selectbox("统计指标", ["地区生产总值（现价）", "接待游客", "农村常住居民人均可支配收入", "社会消费品零售总额同比"])
             rows = [row for row in observations if row["county"] == "贞丰县" and row["indicator"] == indicator]
             frame = pd.DataFrame({"年份": [row["year"] for row in rows], rows[0]["unit"]: [float(row["value"]) for row in rows]})
-            st.line_chart(frame, x="年份", y=rows[0]["unit"])
+            st.line_chart(frame, x="年份", y=rows[0]["unit"], color="#65DCEB")
     with right:
         with st.container(border=True):
             st.subheader("贞丰县旅游收入 · 亿元")
-            st.bar_chart(pd.DataFrame({"年份": ["2024", "2025"], "亿元": [observation("旅游总收入", 2024), observation("旅游总收入", 2025)]}), x="年份", y="亿元")
+            st.bar_chart(pd.DataFrame({"年份": ["2024", "2025"], "亿元": [observation("旅游总收入", 2024), observation("旅游总收入", 2025)]}), x="年份", y="亿元", color="#E6B66E")
     with st.container(border=True):
         st.subheader("典型案例与研究发现")
         c1, c2, c3 = st.columns(3)
