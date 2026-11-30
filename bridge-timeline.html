@@ -1,0 +1,107 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>贵州桥梁通车地图</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101e25;color:#edf8f5;font:15px/1.5 system-ui,sans-serif}button,input{font:inherit}button{cursor:pointer}
+.atlas{border:1px solid #365760;border-radius:18px;overflow:hidden;background:#132932}
+.controls{display:flex;gap:18px;align-items:center;padding:14px 20px;border-bottom:1px solid #355760}
+.year{font-size:32px;color:#8bf2d6;font-weight:750;font-variant-numeric:tabular-nums;line-height:1}
+.controls input{flex:1;min-width:70px;accent-color:#8bf2d6}.controls button{color:#122b30;background:#8bf2d6;border:0;border-radius:9px;padding:.55rem .9rem;white-space:nowrap}
+#count{min-width:5em;color:#afc6c9}.map{height:clamp(310px,55vh,465px);position:relative;background:radial-gradient(ellipse at 55% 40%,#204a4c,#132930 70%);isolation:isolate}
+.grid{position:absolute;inset:0;pointer-events:none;overflow:hidden}.grid i{position:absolute;border:0 solid #57757a3d}.grid .meridian{height:100%;border-left-width:1px}.grid .parallel{width:100%;border-top-width:1px}
+.grid span{position:absolute;color:#a0bbb4;font-size:11px;white-space:nowrap}.meridian span{top:8px;left:4px}.parallel span{left:6px;top:3px}
+.map-label{position:absolute;top:12px;right:15px;color:#9bbdb9;font-size:12px}
+.pin{position:absolute;transform:translate(-50%,-50%);padding:0;color:#f1faf7;background:#8cf1d3;border:2px solid #143734;width:15px;height:15px;border-radius:50%;z-index:1;box-shadow:0 0 0 1px #5aa991}
+.pin>span{position:absolute;font-size:.82rem;left:16px;top:-5px;padding:0 5px;background:#112a2eea;border-radius:4px;white-space:nowrap;pointer-events:none}
+.pin[data-label-side="left"]>span{left:auto;right:16px}
+.pin[data-label-side="up"]>span{left:auto;right:0;top:-23px}
+.pin[data-label-side="down"]>span{left:auto;right:0;top:11px}
+.pin:hover,.pin:focus-visible,.pin[aria-pressed="true"]{z-index:3;background:#ffc981;box-shadow:0 0 0 3px #ffc98166}
+.pin.new{border-color:#ffe0a6;background:#ef9950;animation:appear .6s ease-out}
+@keyframes appear{from{box-shadow:0 0 0 12px #ffc98166}to{box-shadow:0 0 0 1px #5aa991}}
+.details{padding:14px 20px;min-height:100px;border-top:1px solid #355760}
+.details h2{margin:0;color:#effaf6;font-size:20px}.details p{color:#a8c4c4;margin:3px 0 8px}.details a{color:#97e9d6;margin-right:14px;font-size:.88rem}.foot{color:#a0bdbc;margin:10px 2px 0;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:650px){.controls{padding:10px;gap:8px}.year{font-size:24px}.pin>span{font-size:10px;padding:0 2px}.pin{width:12px;height:12px}.details{padding:10px}}
+@media(prefers-reduced-motion:reduce){.pin.new{animation:none}}
+</style>
+<section class="atlas">
+ <div class="controls"><output class="year" id="yearLabel"></output><input aria-label="通车年份" type="range" id="years" step="1"><output id="count"></output><button type="button" id="play">播放年份</button></div>
+ <div id="map" class="map" aria-label="贵州桥梁通车坐标图"><div class="grid" aria-hidden="true"></div><span class="map-label">WGS84 · 北 ↑</span></div>
+ <div class="details"><h2 id="bridgeName"></h2><p id="bridgeDescription"></p><a id="amap" target="_blank" rel="noopener noreferrer">在高德看桥址</a><a id="coords" target="_blank" rel="noopener noreferrer">坐标出处</a><a id="record" target="_blank" rel="noopener noreferrer">通车与区位资料</a></div>
+</section>
+<p class="foot">显示已核对坐标和通车年份的桥梁。截至所选年份，已通车点位累计保留。</p>
+<script type="application/json" id="timeline-data">__BRIDGE_POINTS__</script>
+<script>
+const byId = id => document.getElementById(id);
+const bridges = JSON.parse(byId('timeline-data').textContent);
+const map = byId('map'), years = byId('years'), play = byId('play');
+const mapBounds = {west:104.15,east:108.15,north:27.85,south:25.05};
+const x = value => (value-mapBounds.west)/(mapBounds.east-mapBounds.west)*100;
+const y = value => (mapBounds.north-value)/(mapBounds.north-mapBounds.south)*100;
+for (const [axis, values] of [['meridian',[105,106,107,108]],['parallel',[26,27]]]) {
+  for (const value of values) {
+    const line = document.createElement('i'), label = document.createElement('span');
+    line.className = axis;
+    line.style[axis==='meridian'?'left':'top'] = (axis==='meridian'?x(value):y(value))+'%';
+    label.textContent = value+'°'+(axis==='meridian'?'E':'N');
+    line.append(label);
+    map.querySelector('.grid').append(line);
+  }
+}
+
+const earliest = Math.min(...bridges.map(bridge=>bridge.year));
+const latest = Math.max(...bridges.map(bridge=>bridge.year));
+years.min = earliest;
+years.max = latest;
+years.value = latest;
+let selection = bridges.find(bridge=>bridge.name==='花江峡谷大桥') ?? bridges.at(-1);
+let timer = null;
+
+for (const bridge of bridges) {
+  const pin = document.createElement('button'), label = document.createElement('span');
+  pin.type = 'button';
+  pin.className = 'pin';
+  pin.dataset.labelSide = bridge.labelSide;
+  pin.style.left = x(bridge.longitude)+'%';
+  pin.style.top = y(bridge.latitude)+'%';
+  pin.setAttribute('aria-label', bridge.name+'，'+bridge.year+' 年通车');
+  label.textContent = bridge.name;
+  pin.append(label);
+  pin.onclick = () => {selection = bridge; render();};
+  bridge.pin = pin;
+  map.append(pin);
+}
+
+function render() {
+  const year = Number(years.value);
+  const visible = bridges.filter(bridge=>bridge.year<=year);
+  if (!visible.includes(selection)) selection = visible.at(-1);
+  byId('yearLabel').textContent = String(year);
+  byId('count').textContent = '累计 '+visible.length+' 座';
+  for (const bridge of bridges) {
+    bridge.pin.hidden = bridge.year > year;
+    bridge.pin.classList.toggle('new',bridge.year===year);
+    bridge.pin.setAttribute('aria-pressed',String(bridge===selection));
+  }
+  byId('bridgeName').textContent = selection.name;
+  byId('bridgeDescription').textContent = [selection.year+' 年通车',selection.counties,selection.engineering].filter(Boolean).join(' · ');
+  byId('amap').href = selection.amap;
+  byId('coords').href = selection.coordinate_source;
+  byId('record').href = selection.record;
+}
+function stop() {
+  clearInterval(timer);timer = null;play.textContent = '播放年份';
+}
+play.onclick = () => {
+  if(timer!==null){stop();return;}
+  if(Number(years.value)===latest){years.value=earliest;render();}
+  play.textContent = '暂停';
+  timer = setInterval(()=>{
+    years.value = Number(years.value)+1;
+    render();
+    if(Number(years.value)===latest)stop();
+  },650);
+};
+years.oninput = () => {stop();render();};
+render();
+</script></html>

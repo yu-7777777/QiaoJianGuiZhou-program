@@ -1,13 +1,13 @@
 """Native Streamlit views for the bridge catalog, public evidence and AI."""
 
 import csv
+import json
 from pathlib import Path
 
 import pandas as pd
-import pydeck as pdk
 import requests
 import streamlit as st
-from streamlit.components.v1 import iframe
+from streamlit.components.v1 import html
 
 from county_workspace import analysis_export, observed_workspace
 from integrations import DISTRICTS, ask_deepseek, provider_link, search_bridges, setting
@@ -21,46 +21,49 @@ def read_rows(file):
         return list(csv.DictReader(source))
 
 
-def bridge_point_layer(points):
-    locations = pd.DataFrame(points).astype({"latitude": float, "longitude": float})
-    with st.expander(f"已收录坐标 · {len(locations)} 座", expanded=True):
-        st.caption("公开资料 WGS84 参考点。点击点位查看档案，详细底图由高德提供。")
-        layer = pdk.Layer(
-            "ScatterplotLayer",
-            locations,
-            id="bridge-centers",
-            get_position="[longitude, latitude]",
-            get_fill_color=[113, 222, 203, 220],
-            get_line_color=[231, 255, 246],
-            radius_min_pixels=7,
-            radius_max_pixels=14,
-            pickable=True,
-            auto_highlight=True,
-        )
-        picked = st.pydeck_chart(
-            pdk.Deck(
-                layers=[layer], initial_view_state=pdk.ViewState(latitude=26.65, longitude=105.95, zoom=6.7),
-                map_style=None, tooltip={"text":"{name}"},
-            ),
-            height=370, on_select="rerun", selection_mode="single-object", key="bridge_points",
-        )
-        selected = picked.selection.objects.get("bridge-centers", [])
-        name = selected[0]["name"] if selected else None
-        if name and name != st.session_state.get("last_bridge_point"):
-            st.session_state.chart_bridge = name
-        st.session_state.last_bridge_point = name
+def bridge_timeline(points, connections, engineering):
+    label_sides = {
+        "北盘江第一桥": "left", "花江峡谷大桥": "left",
+        "六广河大桥": "right", "息黔高速六广河特大桥": "left",
+        "金烽乌江大桥": "up", "乌江江界河大桥": "left", "平塘特大桥": "left",
+    }
+    entries = []
+    for point in points:
+        name = point["name"]
+        connection = connections.get(name, {})
+        if not connection.get("opening"):
+            continue
+        details = engineering.get(name)
+        entries.append({
+            **point,
+            "year": int(connection["opening"]),
+            "latitude": float(point["latitude"]), "longitude": float(point["longitude"]),
+            "labelSide": label_sides.get(name, "right"),
+            "counties": connection["counties"].replace("|", " — "),
+            "engineering": (details["structure"] + " · 最大主跨 " + details["span_m"] + " 米") if details else "",
+            "record": connection["source"],
+            "amap": provider_link("https://uri.amap.com/marker",
+                                  position=f"{point['longitude']},{point['latitude']}",
+                                  name=name, coordinate="wgs84", callnative=0),
+        })
+    entries.sort(key=lambda entry: (entry["year"], entry["name"]))
+    if not entries:
+        st.info("地图暂无同时具有坐标和通车年份的记录。")
+        return
+    template = (DATA.parent / "bridge-timeline.html").read_text(encoding="utf-8")
+    payload = json.dumps(entries, ensure_ascii=False).replace("<", r"\u003c")
+    html(template.replace("__BRIDGE_POINTS__", payload), height=645, scrolling=True, tab_index=0)
 
 
 def bridge_map():
-    st.subheader("贵州大桥地图")
-    st.caption("高德在线地图与地点搜索。POI 按高德收录及查询范围返回，名录会扩充，覆盖率待交通桥梁台账核验。")
+    st.caption("拖动年份或播放，查看有坐标及通车记录的大桥如何逐年出现。点一座桥可查看资料并前往高德。")
     catalog = read_rows("bridge_catalog.csv")
     by_name = {row["name"]: row for row in catalog}
     points = read_rows("bridge_points.csv")
     point_by_name = {row["name"]: row for row in points}
     engineering_by_name = {row["name"]: row for row in read_rows("bridge_details.csv")}
     connections = {row["bridge"]: row for row in read_rows("bridge_connections.csv")}
-    bridge_point_layer(points)
+    bridge_timeline(points, connections, engineering_by_name)
     left, right = st.columns([2, 1])
     with left:
         name = st.selectbox(f"桥梁名录 · {len(catalog)} 座", list(by_name), key="chart_bridge")
@@ -90,17 +93,9 @@ def bridge_map():
         st.link_button("按桥名在高德查看及核对周边", provider_link(
             "https://uri.amap.com/search", keyword=name, view="map", callnative=0,
         ))
-        show_area = st.toggle("查看所选区域内的多座大桥", value=True)
-        keyword = "大桥" if show_area else name
-        iframe(provider_link(
-            "https://www.amap.com/ssr/embed/search",
-            keyword=keyword, lng="106.7", lat="26.6", platform="pc",
-            **({"city": district} if show_area and district != "520000" else {}),
-            **({"geoobj": "103.55|24.55|109.65|29.25"} if show_area else {}),
-        ), height=510)
     api_key = setting("AMAP_WEB_KEY")
     if not api_key:
-        st.caption("高德嵌入地图可用。扩展区域 POI 查询待配置服务端 Web 服务 Key。")
+        st.caption("点位可在高德打开。扩展区域 POI 查询待配置服务端 Web 服务 Key。")
         return
     with st.form("amap_places"):
         keyword = st.text_input("检索更多桥梁并查看地址", "大桥", max_chars=50)
