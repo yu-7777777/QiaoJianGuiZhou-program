@@ -139,9 +139,34 @@ st.html("""
 .st-key-county_radar [data-testid="stVegaLiteChart"] {max-width:440px;margin-inline:auto}
 .section-lead {color:#b8d0d0;line-height:1.75;max-width:62rem;margin:.15rem 0 1.25rem}
 .contest-track {
-    color:#a5ebdd;font-size:.83rem;line-height:1.5;letter-spacing:.045em;margin:0;
-    padding:.27rem 0 .08rem;min-height:1.5em;
+    color:#a5ebdd;font-size:clamp(.76rem,1.2vw,.96rem);line-height:1.6;
+    display:flex;flex-wrap:wrap;column-gap:.5em;margin:0;
 }
+.contest-track span + span::before {content:"·";margin-right:.5em}
+.st-key-home_intro {gap:.28rem}
+.st-key-home_intro, .st-key-home_intro [data-testid="stHtml"] {overflow:visible}
+.stApp:has(.module-screen) [data-testid="stMainBlockContainer"] {
+    padding-top:3rem;
+}
+.stApp:has(.module-screen) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]
+    > :is(.st-key-site_nav,:has(.st-key-site_nav)) {
+    position:sticky;top:0;z-index:40;background:#101e25;padding:.35rem 0 .45rem;
+}
+.stApp:has(.module-screen) [data-testid="stHeader"] {background:transparent;pointer-events:none}
+.stApp:has(.module-screen) [data-testid="stToolbar"] {pointer-events:auto}
+.stApp:has(.module-screen) .stElementContainer:has(.module-screen) {display:none}
+[data-testid="stMain"] {scroll-padding-top:6.5rem}
+.county-jumps {display:flex;flex-wrap:wrap;gap:.45rem .75rem}
+.county-jumps a {
+    border:1px solid #42676d;border-radius:999px;padding:.3rem .78rem;color:#a4ecdc;
+    text-decoration:none;font-size:.875rem;
+}
+.county-jumps a:is(:hover,:focus-visible) {background:#25464f;color:#e5fcf4}
+@media(max-width:550px) {
+    [data-testid="stMain"] {scroll-padding-top:8.5rem}
+    [data-testid="stButtonGroup"] button {padding-inline:.25rem;font-size:.82rem}
+}
+
 .st-key-module_advance {width:min(100%,35rem);margin:0 auto}
 .st-key-module_advance button {
     width:100%;min-height:3rem;border-radius:12px;border-color:#527f83;
@@ -152,7 +177,7 @@ st.html("""
 }
 .stApp:has(.home-screen) .st-key-module_advance button {min-height:2.35rem}
 @media(max-width:760px) {
-    .contest-track {font-size:.72rem;letter-spacing:0}
+    .contest-track {font-size:.76rem}
 }
 .stApp:has(.home-screen) [data-testid="stHeader"] {background:transparent;pointer-events:none}
 .stApp:has(.home-screen) [data-testid="stMain"] {height:100dvh;overflow:hidden}
@@ -165,8 +190,10 @@ st.html("""
 .stApp:has(.home-screen) [data-testid="stHeading"] h1 {
     font-size:clamp(1.55rem,3.1vw,3.4rem);line-height:1.13;letter-spacing:-.045em;padding:.05em 0;
 }
-.stApp:has(.home-screen) .stElementContainer:has(.home-screen) {display:none}
-.stApp:has(.home-screen) .stElementContainer:has(iframe[title="st.iframe"]) {flex:1 1 0;min-height:0}
+.stApp:has(.home-screen) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]
+    > :not(:has(iframe[title="st.iframe"])) {flex-shrink:0}
+.stApp:has(.home-screen) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]
+    > :has(iframe[title="st.iframe"]) {flex:1 1 0;min-height:0}
 .stApp:has(.home-screen) iframe[title="st.iframe"] {height:100%!important;display:block}
 @media(max-width:550px){
     .stApp:has(.home-screen) [data-testid="stButtonGroup"]{padding:.12rem}
@@ -175,12 +202,17 @@ st.html("""
 
 </style>
 """)
-st.html('<p class="contest-track">贵州高校统计信息可视化大赛 · 内需扩容提质发展成果</p>')
-st.title(TITLE)
 if st.session_state.get("section") not in PAGES:
     st.session_state.section = "首页总览"
-section = st.segmented_control("系统导航", list(PAGES), key="section",
-                               selection_mode="single", label_visibility="collapsed", width="stretch") or "首页总览"
+if st.session_state.section == "首页总览":
+    with st.container(key="home_intro"):
+        st.html('<p class="contest-track home-screen"><span>贵州高校统计信息可视化大赛</span><span>内需扩容提质发展成果</span></p>')
+        st.title(TITLE)
+else:
+    st.html('<span class="module-screen" aria-hidden="true"></span>')
+with st.container(key="site_nav"):
+    section = st.segmented_control("系统导航", list(PAGES), key="section", required=True,
+                                   selection_mode="single", label_visibility="collapsed", width="stretch")
 
 if st.session_state.get("displayed_section") != section:
     st.session_state.displayed_section = section
@@ -199,7 +231,6 @@ st.html(f"""<script>
 </script>""", unsafe_allow_javascript=True)
 
 if section == "首页总览":
-    st.html('<span class="home-screen" aria-hidden="true"></span>')
     st.html("""
     <p class="home-lead"><strong>越过峡谷之后</strong> 花江峡谷两岸的车程从约两小时缩短到约两分钟。
     我们沿着桥接通的道路追踪出行、消费和就业，看看省下的时间给沿线县带来了什么变化。</p>
@@ -226,12 +257,12 @@ def go_to_next(target):
 pages = list(PAGES)
 next_page = pages[(pages.index(section) + 1) % len(pages)]
 NEXT_LABELS = {
-    "桥梁图鉴": "下一步 · 查看桥梁结构 →",
-    "通道地图": "下一步 · 查看贵州桥梁分布 →",
-    ECONOMY: "下一步 · 看桥梁如何影响县域 →",
-    "桥梁问答": "下一步 · 查看桥梁问答 →",
-    EVIDENCE: "下一步 · 查阅数据来源与发现 →",
-    "首页总览": "返回首页 ↑",
+    "桥梁图鉴": "探索桥梁结构 →",
+    "通道地图": "沿地图看桥 →",
+    ECONOMY: "对照县域数据 →",
+    "桥梁问答": "问一问贵州的桥 →",
+    EVIDENCE: "查阅数据与发现 →",
+    "首页总览": "返回总览 ↑",
 }
 with st.container(key="module_advance"):
     st.button(NEXT_LABELS[next_page], on_click=go_to_next, args=(next_page,),

@@ -152,7 +152,7 @@ def bridge_map():
 
 def travel_comparison(record):
     with st.container(border=True, height="stretch", key="county_travel"):
-        st.subheader("通车前后 · 通达性")
+        st.subheader("通车前后车程对比", anchor="county-travel")
         before, after = (int(record[field]) for field in ("before_minutes", "after_minutes"))
         old, new, saving = st.columns(3)
         old.metric("通车前", f"约 {before} 分钟")
@@ -172,6 +172,35 @@ def travel_comparison(record):
         ).properties(height=104).configure_view(stroke=None))
         st.caption(f"{record['journey']}。数值采用同一报道的口径。")
         st.link_button(record["source_name"], record["url"])
+
+
+def county_bar_chart(observations, unit, height=175):
+    bars = alt.Chart(observations).encode(
+        x=alt.X("value:Q", title=unit, scale=alt.Scale(zero=True)),
+        y=alt.Y("county:N", sort="-x", title=None),
+    )
+    plot = bars.mark_bar(color="#8cebd5", cornerRadiusEnd=5).encode(tooltip=[
+        alt.Tooltip("county:N", title="县域"), alt.Tooltip("year:O", title="年份"),
+        alt.Tooltip("value:Q", title=unit, format=",.2f"),
+    ])
+    st.altair_chart(plot.properties(height=height).configure_view(stroke=None), width="stretch")
+
+
+def flower_county_snapshot(frame, related, opening):
+    indicator = "接待游客"
+    visitors = frame.loc[frame["county"].isin(related) & (frame["indicator"] == indicator) &
+                         (frame["unit"] == "万人次") & (frame["year"] < opening)]
+    complete = visitors.groupby("year")["county"].nunique()
+    year = max(complete.index[complete == len(related)], default=None)
+    if year is None:
+        return
+    actual = visitors[visitors["year"] == year].sort_values("county")
+    with st.container(border=True, height="stretch", key="county_snapshot"):
+        st.subheader(f"{year} 年 · 两岸游客接待对比", anchor="county-visitor-comparison")
+        county_bar_chart(actual, "万人次", height=139)
+        values = "，".join(f"{row.county} {row.value:,.2f} 万人次" for row in actual.itertuples())
+        st.caption(f"{values}。这是通车前的县域对照，各地数值按公开资料原口径列示。")
+        st.caption("数据出处　" + " · ".join(f"[{row.county}]({row.url})" for row in actual.itertuples()))
 
 
 def county_radar(frame):
@@ -219,7 +248,7 @@ def county_radar(frame):
     points = values.mark_point(filled=True, size=65).encode(tooltip=[
         "轴:N", "年份:N", alt.Tooltip("原值:Q", format=",.2f"), "单位:N", alt.Tooltip("指数:Q", format=".1f")])
     with st.container(border=True, key="county_radar"):
-        st.subheader("贞丰县 · 内需四维雷达")
+        st.subheader("贞丰县 · 内需四维雷达", anchor="county-radar")
         st.caption("每项以 2024 年为 100。2025 年为花江峡谷大桥通车当年，表中是县域年度变化。")
         plot, detail = st.columns([1, 1])
         with plot:
@@ -254,7 +283,9 @@ def county_comparison(observations, opening):
 
 def county_evidence():
     system = "使用系统数据"
-    source = st.radio("数据来源", [system, "上传 CSV"], horizontal=True)
+    controls = st.columns([1, 1.3])
+    with controls[0]:
+        source = st.radio("数据来源", [system, "上传 CSV"], horizontal=True)
     if source == system:
         frame = parse_observations(DATA / "county_observations.csv")
     else:
@@ -266,35 +297,47 @@ def county_evidence():
     cases = {row["bridge"]: row for row in read_rows("bridge_connections.csv")
              if counties.intersection(row["counties"].split("|")) or row["bridge"] in comparisons}
     options = ["跨县比较", *cases]
-    bridge = st.selectbox("桥梁或比较范围", options, index=1 if source == system and cases else 0,
-                          key=f"county_bridge_{source}")
+    with controls[1]:
+        bridge = st.selectbox("桥梁或比较范围", options, index=1 if source == system and cases else 0,
+                              key=f"county_bridge_{source}")
     case = cases.get(bridge)
     related = case["counties"].split("|") if case else []
     opening = int(case["opening"]) if case and case["opening"] else None
     record = comparisons.get(bridge)
+    spotlight = source == system and bridge == "花江峡谷大桥" and opening is not None
+    show_radar = source == system and (spotlight or not case)
+    links = []
+    if record:
+        links.append('<a href="#county-travel">车程前后对比</a>')
+    if spotlight:
+        links.append('<a href="#county-visitor-comparison">两岸游客接待对比</a>')
+    if show_radar:
+        links.append('<a href="#county-radar">四维雷达图</a>')
+    if links:
+        st.html('<nav class="county-jumps" aria-label="数据图表索引">' +
+                "".join(links) + '<a href="#county-trends">县域趋势与横向对比</a></nav>')
     if case:
-        columns = st.columns([1, 1.4]) if record else [st.container()]
-        with columns[0], st.container(border=True, height="stretch"):
-            st.subheader("关联县域")
-            st.write(case["scope"])
-            if opening:
-                st.caption(f"通车年　{opening}")
-            if case["source"]:
-                st.link_button("区位与通道出处", case["source"])
-        if record:
-            with columns[1]:
-                travel_comparison(record)
+        context = case["scope"] + (f" · {opening} 年通车" if opening else "")
+        st.caption(context + (f"　[区位出处]({case['source']})" if case["source"] else ""))
     elif source != system:
         with st.expander("按通车年分析"):
             if st.checkbox("使用自定义通车年"):
                 opening = st.number_input("通车年", 1900, 2199, 2025, step=1)
 
-    if source == system and (bridge == "花江峡谷大桥" or not case):
+    if spotlight and record:
+        travel, comparison = st.columns(2)
+        with travel:
+            travel_comparison(record)
+        with comparison:
+            flower_county_snapshot(frame, related, opening)
+    elif record:
+        travel_comparison(record)
+    if show_radar:
         county_radar(frame)
     focus = frame[frame["county"].isin(related)] if case else frame
     if focus.empty:
         return
-    st.subheader("县域数据分析")
+    st.subheader("县域数据分析", anchor="county-trends")
     st.caption("按同一指标和单位查看已发布年份，点击报告可保存当前选择。")
     key = f"county_{source}_{bridge}"
     indicators = st.columns(2)
@@ -326,7 +369,7 @@ def county_evidence():
         ) == "同年横向对比"
         if cross_section:
             year = st.selectbox("比较年份", common_years, index=len(common_years) - 1, key=f"{key}_cross_year")
-            st.bar_chart(current[current["year"] == year], x="county", y="value", color="county", y_label=unit)
+            county_bar_chart(current[current["year"] == year], unit, height=235)
         elif current["year"].nunique() > 1:
             trend = alt.Chart(current).mark_line(point=True).encode(
                 x=alt.X("year:Q", title="年份", axis=alt.Axis(format="d", tickMinStep=1),
@@ -337,7 +380,7 @@ def county_evidence():
                          alt.Tooltip("value:Q", title=unit, format=",.2f")])
             st.altair_chart(trend.properties(height=300))
         else:
-            st.bar_chart(current, x="county", y="value", color="county", y_label=unit)
+            county_bar_chart(current, unit, height=235)
         county_comparison(current, opening)
         with st.expander("观测与原始出处"):
             st.dataframe(current, hide_index=True, column_config={
