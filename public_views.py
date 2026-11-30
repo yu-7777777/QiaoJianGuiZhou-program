@@ -112,6 +112,108 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons, home
         html(template.replace("__BRIDGE_DATA__", payload), height=680 if home else 557, scrolling=False, tab_index=0)
 
 
+
+@st.cache_data(ttl=600, show_spinner=False, max_entries=128)
+def amap_live(endpoint, params, key):
+    try:
+        response = requests.get("https://restapi.amap.com/" + endpoint,
+                                params={**params, "key": key}, timeout=(4, 12))
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError):
+        raise ValueError("高德网络请求失败，请稍后重试。") from None
+    if data.get("status") != "1":
+        code = str(data.get("infocode", ""))
+        raise ValueError("高德接口未成功：" + (code if code.isdigit() else "未知状态"))
+    return data
+
+
+def amap_geocode(address, key):
+    data = amap_live("v3/geocode/geo", {"address": address}, key)
+    results = data.get("geocodes") or []
+    if not results:
+        raise ValueError("未找到地址，请输入完整省市县及地点。")
+    return results[0]
+
+
+def live_route_view():
+    with st.container(border=True):
+        st.subheader("当前交通可达性 · 高德路径规划")
+        st.caption("当前预计驾车时间与历史报道车程口径可能不同，不直接计算通车效应。")
+        key = setting("AMAP_WEB_KEY")
+        if not key:
+            st.info("请配置 AMAP_WEB_KEY 后使用。")
+            return
+        with st.form("live_route"):
+            a, b = st.columns(2)
+            origin = a.text_input("起点（完整地址）", "贵州省安顺市关岭布依族苗族自治县人民政府")
+            destination = b.text_input("终点（完整地址）", "贵州省黔西南州贞丰县人民政府")
+            submitted = st.form_submit_button("查询当前驾车路线")
+        if submitted:
+            st.session_state.pop("live_route_result", None)
+            try:
+                with st.spinner("查询高德路线…"):
+                    start, end = amap_geocode(origin, key), amap_geocode(destination, key)
+                    data = amap_live("v3/direction/driving", {"origin": start["location"],
+                                     "destination": end["location"], "strategy": 0}, key)
+                    paths = data.get("route", {}).get("paths") or []
+                    if not paths:
+                        raise ValueError("未找到可用驾车路线。")
+                    st.session_state.live_route_result = (start, end, paths[0])
+            except (ValueError, KeyError) as exc:
+                st.warning(str(exc))
+        if "live_route_result" in st.session_state:
+            start, end, path = st.session_state.live_route_result
+            a, b = st.columns(2)
+            a.metric("预计驾车时间", f"{float(path['duration'])/60:.1f} 分钟")
+            b.metric("行驶距离", f"{float(path['distance'])/1000:.1f} 公里")
+            st.write(start.get("formatted_address", ""), "→", end.get("formatted_address", ""))
+            st.link_button("在高德查看路线", provider_link("https://uri.amap.com/navigation",
+                           **{"from": start["location"], "to": end["location"], "mode": "car", "coordinate": "gaode", "callnative": 0}))
+            st.caption("来源：高德 Web 服务路径规划；预计值，非实测车程；接口缓存最长10分钟。")
+
+
+def live_poi_view():
+    with st.container(border=True):
+        st.subheader("桥梁周边消费与旅游设施")
+        st.caption("高德地点样本仅反映地图收录设施，不代表实际消费额或完整商户普查。")
+        key = setting("AMAP_WEB_KEY")
+        if not key:
+            st.info("请配置 AMAP_WEB_KEY 后使用。")
+            return
+        names = [row["name"] for row in read_rows("bridge_points.csv")]
+        categories = {"餐饮": "050000", "购物": "060000", "住宿": "100000", "景区": "110000"}
+        with st.form("live_poi"):
+            bridge = st.selectbox("桥梁", names)
+            radius = st.select_slider("检索半径（米）", [1000, 3000, 5000, 10000], value=5000)
+            submitted = st.form_submit_button("查询周边设施")
+        if submitted:
+            st.session_state.pop("live_poi_result", None)
+            try:
+                with st.spinner("查询高德周边设施…"):
+                    center = amap_geocode("贵州省" + bridge, key)
+                    rows = []
+                    for category, code in categories.items():
+                        data = amap_live("v5/place/around", {"location": center["location"],
+                                         "radius": radius, "types": code, "page_size": 25, "page_num": 1}, key)
+                        for poi in data.get("pois") or []:
+                            rows.append({"类别": category, "名称": poi.get("name", ""),
+                                         "地址": poi.get("address", ""), "高德坐标": poi.get("location", "")})
+                    st.session_state.live_poi_result = (bridge, radius, center, rows)
+            except (ValueError, KeyError) as exc:
+                st.warning(str(exc))
+        if "live_poi_result" in st.session_state:
+            bridge, radius, center, rows = st.session_state.live_poi_result
+            st.caption(f"{bridge} · {radius} 米 · 中心：{center.get('formatted_address', '')}；请核对定位。")
+            counts = pd.DataFrame({"类别": list(categories), "返回样本数": [sum(r["类别"] == c for r in rows) for c in categories]})
+            chart = alt.Chart(counts).mark_bar(color="#159bc3", cornerRadiusEnd=5).encode(
+                x="类别:N", y="返回样本数:Q", tooltip=["类别", "返回样本数"]).properties(height=180).configure(background="#eaf7ff").configure_axis(labelColor="#164e73", titleColor="#164e73")
+            st.altair_chart(chart, theme=None, width="stretch")
+            if rows:
+                st.dataframe(pd.DataFrame(rows), hide_index=True)
+            st.caption("来源：高德周边搜索，每类最多25条，未分页；样本数不是设施总量。")
+
+
 def bridge_map():
     st.caption("播放年份看桥梁如何逐年入列，点名称直接查区位和结构。切换高德可浏览周边道路和更多桥梁。")
     catalog = read_rows("bridge_catalog.csv")
@@ -120,6 +222,7 @@ def bridge_map():
     connections = {row["bridge"]: row for row in read_rows("bridge_connections.csv")}
     comparisons = {row["bridge"]: row for row in read_rows("travel_comparisons.csv")}
     bridge_timeline(catalog, points, connections, engineering, comparisons)
+    live_route_view()
     api_key = setting("AMAP_WEB_KEY")
     if not api_key:
         return
@@ -293,6 +396,7 @@ def county_comparison(observations, opening):
 
 
 def county_evidence():
+    live_poi_view()
     system = "使用系统数据"
     controls = st.columns([1, 1.3])
     with controls[0]:
