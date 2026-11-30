@@ -39,12 +39,13 @@ Streamlit 在同一页提供顶部导航和首页指标，交互视图继续使�
 - 九市州轮廓来自 [DataV.GeoAtlas](https://datav.aliyun.com/portal/school/atlas/area_selector) 的 520000 市州级数据，项目展示用。高德采用[全省视野](https://developer.amap.com/api/uri-api/guide/embedded-map/map-view)与[按坐标标注桥址](https://developer.amap.com/api/uri-api/guide/embedded-map/single-location)。
 - Three.js 与 Apache ECharts 的许可随仓库附带。
 
-## 在线地图和 DeepSeek
+## 在线地图和 通义千问
 
 Streamlit Cloud 中从应用的 Settings 或部署页面的 Advanced settings 管理 Secrets。配置使用以下名称：
 
-- `DEEPSEEK_API_KEY`。服务端问答使用该凭据，配置后由提交按钮触发。
-- `DEEPSEEK_MODEL`。可选，默认 `deepseek-flash`。
+- `DASHSCOPE_API_KEY`。服务端问答使用该凭据，配置后由提交按钮触发。
+- `QWEN_MODEL`。可选，默认 `qwen-plus`。
+- `QWEN_BASE_URL`。可选，默认 `https://dashscope.aliyuncs.com/compatible-mode/v1`，国际站密钥请配置对应区域的兼容接口地址。
 - `BRAVE_SEARCH_API_KEY`。可选，用户勾选「同时检索公开网页」时调用。
 - `AMAP_JSAPI_KEY` 和 `AMAP_SERVICE_HOST`。可选，分别为高德 Web JS API 公钥和按高德文档部署的 HTTPS `/_AMapService` 安全代理地址。两项就绪后，高德地图和桥址小窗支持直接滚轮缩放。安全密钥保留在代理端。缺少配置时，高德嵌入页通过本系统的滚轮模式按比例级别重新加载视图。点击「拖动 / 卫星」可切回高德原生操作。
 - `AMAP_WEB_KEY`。可选。需在高德开放平台选择「Web 服务 API」类型，用于在服务端查询、去重并展示 POI。JS API 的 Key 与安全密钥适用于另一种接口。嵌入高德地图和地图查询链接可独立使用。
