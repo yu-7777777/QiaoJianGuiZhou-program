@@ -101,7 +101,7 @@ def ai_budget():
     return Lock(), []
 
 
-def ask_deepseek(question, context, api_key):
+def ask_qwen(question, context, api_key):
     lock, timestamps = ai_budget()
     now = monotonic()
     with lock:
@@ -111,12 +111,12 @@ def ask_deepseek(question, context, api_key):
         timestamps.append(now)
 
     response = requests.post(
-        "https://api.deepseek.com/chat/completions",
+        setting("QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1").rstrip("/") + "/chat/completions",
         headers={"Authorization": f"Bearer {api_key}"},
         json={
-            "model": setting("DEEPSEEK_MODEL", "deepseek-flash"),
+            "model": setting("QWEN_MODEL", "qwen-plus"),
             "max_tokens": 650,
-            "thinking": {"type": "disabled"},
+            "enable_thinking": False,
             "messages": [
                 {"role": "system", "content":
                  "你是桥见贵州资料助手。仅根据以下资料回答。引用资料编号 [1] 等，"
@@ -129,8 +129,8 @@ def ask_deepseek(question, context, api_key):
         timeout=(5, 30),
     )
     if not response.ok:
-        raise ValueError(f"DeepSeek 请求失败（HTTP {response.status_code}）。")
+        raise ValueError(f"通义千问 请求失败（HTTP {response.status_code}）。")
     answer = response.json()["choices"][0]["message"]["content"]
     if not answer:
-        raise ValueError("DeepSeek 未返回答案。")
+        raise ValueError("通义千问 未返回答案。")
     return answer
