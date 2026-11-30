@@ -214,6 +214,85 @@ def live_poi_view():
             st.caption("来源：高德周边搜索，每类最多25条，未分页；样本数不是设施总量。")
 
 
+
+@st.cache_data(ttl=86400, max_entries=64, show_spinner=False)
+def open_bridge_lookup(name):
+    import re
+    if not re.fullmatch(r"[\w\u4e00-\u9fff ·-]{1,60}", name):
+        raise ValueError("桥名格式不支持")
+    headers = {"User-Agent": "QiaoJianGuiZhou/1.0 (https://github.com/yu-7777777/QiaoJianGuiZhou-program)"}
+    rows, errors = [], []
+    try:
+        query = '[out:json][timeout:15];nwr["bridge"]["name"="' + name + '"](24.5,103.5,29.3,109.6);out center 25;'
+        response = requests.post("https://overpass-api.de/api/interpreter", data={"data": query}, headers=headers, timeout=25)
+        response.raise_for_status()
+        for item in response.json().get("elements", []):
+            tags = item.get("tags", {})
+            center = item.get("center", item)
+            rows.append({"来源": "OpenStreetMap", "名称": tags.get("name", name),
+                         "属性": str({k: tags[k] for k in ("bridge", "highway", "length", "maxheight") if k in tags}),
+                         "坐标（WGS84）": f"{center.get('lat', '')}, {center.get('lon', '')}",
+                         "原文": f"https://www.openstreetmap.org/{item['type']}/{item['id']}"})
+    except (requests.RequestException, ValueError, KeyError):
+        errors.append("OpenStreetMap 暂不可用")
+    try:
+        endpoint = "https://www.wikidata.org/w/api.php"
+        response = requests.get(endpoint, params={"action":"wbsearchentities","search":name,"language":"zh","format":"json","limit":5}, headers=headers, timeout=15)
+        response.raise_for_status()
+        hits = response.json().get("search", [])
+        ids = [h["id"] for h in hits if re.fullmatch(r"Q\d+", h.get("id",""))]
+        if ids:
+            response = requests.get(endpoint, params={"action":"wbgetentities","ids":"|".join(ids),"props":"claims","format":"json"}, headers=headers, timeout=15)
+            response.raise_for_status()
+            entities = response.json().get("entities", {})
+            for hit in hits:
+                claims = entities.get(hit["id"], {}).get("claims", {})
+                fields = []
+                for prop, label in [("P2043","长度"),("P2048","高度"),("P571","创建时间"),("P1619","正式开放时间")]:
+                    for claim in claims.get(prop, [])[:2]:
+                        value = claim.get("mainsnak", {}).get("datavalue", {}).get("value", {})
+                        if isinstance(value, dict):
+                            fields.append(label + "：" + str(value.get("amount", value.get("time", ""))) + (" [单位 " + value.get("unit","").split("/")[-1] + "]" if "unit" in value else ""))
+                rows.append({"来源":"Wikidata（候选）","名称":hit.get("label",name),"属性":hit.get("description","") + "；" + "；".join(fields),"坐标（WGS84）":"","原文":"https://www.wikidata.org/wiki/"+hit["id"]})
+    except (requests.RequestException, ValueError, KeyError):
+        errors.append("Wikidata 暂不可用")
+    return rows, errors
+
+
+def open_bridge_view():
+    with st.expander("开放桥梁资料 · OpenStreetMap + Wikidata"):
+        st.caption("按桥名查询贵州附近的 OSM 地物及 Wikidata 候选实体；结果需人工核对，不覆盖原工程数据库。")
+        with st.form("open_bridge_lookup"):
+            name = st.selectbox("选择桥梁", [row["name"] for row in read_rows("bridge_catalog.csv")])
+            submitted = st.form_submit_button("检索开放数据")
+        if submitted:
+            with st.spinner("检索开放资料…"):
+                st.session_state.open_bridge_result = (name, *open_bridge_lookup(name))
+        if "open_bridge_result" in st.session_state:
+            name, rows, errors = st.session_state.open_bridge_result
+            st.write(name)
+            for error in errors:
+                st.warning(error)
+            if rows:
+                st.dataframe(pd.DataFrame(rows), hide_index=True, column_config={"原文":st.column_config.LinkColumn("原文")})
+            else:
+                st.info("未返回资料，不代表该桥不存在。")
+        st.caption("© OpenStreetMap contributors · ODbL；Wikidata · CC0。公开服务有查询限制。")
+        st.link_button("OSM 版权与许可", "https://www.openstreetmap.org/copyright")
+
+
+def official_statistics_view():
+    with st.expander("政府原始统计资料与核验"):
+        records = read_rows("county_observations.csv")
+        official = [r for r in records if (urlparse(r["url"]).hostname or "").endswith(".gov.cn")]
+        st.caption("以下为政府域名来源记录（含公报、规划和环评引用），不等于全部已独立复核。")
+        st.dataframe(pd.DataFrame(official), hide_index=True, column_config={"url":st.column_config.LinkColumn("政府原文")})
+        st.link_button("国家统计局国家数据", "https://data.stats.gov.cn/")
+        st.link_button("贵州省统计局", "https://stjj.guizhou.gov.cn/")
+        st.link_button("开阳县统计信息", "https://www.kaiyang.gov.cn/zwgk/zfxxgk/fdzdgk/tjxx/")
+        st.caption("县域公报采用人工核验后入库，并非实时统一 API。")
+
+
 def bridge_map():
     st.caption("播放年份看桥梁如何逐年入列，点名称直接查区位和结构。切换高德可浏览周边道路和更多桥梁。")
     catalog = read_rows("bridge_catalog.csv")
@@ -223,6 +302,7 @@ def bridge_map():
     comparisons = {row["bridge"]: row for row in read_rows("travel_comparisons.csv")}
     bridge_timeline(catalog, points, connections, engineering, comparisons)
     live_route_view()
+    open_bridge_view()
     api_key = setting("AMAP_WEB_KEY")
     if not api_key:
         return
@@ -396,6 +476,7 @@ def county_comparison(observations, opening):
 
 
 def county_evidence():
+    official_statistics_view()
     live_poi_view()
     system = "使用系统数据"
     controls = st.columns([1, 1.3])
@@ -516,6 +597,7 @@ def county_evidence():
 
 
 def evidence_library():
+    official_statistics_view()
     root = DATA.parent
     document = (root / "index.html").read_text(encoding="utf-8")
     findings = document.split("<!-- study-findings:start -->", 1)[1].split("<!-- study-findings:end -->", 1)[0]
