@@ -18,7 +18,7 @@ PAGES = {
     "首页总览": (3, 820),
     "桥梁图鉴": (0, 820),
     "通道地图": None,
-    ECONOMY: (2, 900),
+    ECONOMY: None,
     "桥梁问答": (4, 520),
     EVIDENCE: None,
 }

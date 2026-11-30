@@ -252,12 +252,17 @@
   };
   const partNames = {Road:'桥面',Truss:'加劲梁',Hangers:'吊索',MainCable:'主缆',Tower:'桥塔',Anchorage:'锚碇'};
   const structureTitle = $('structureDialogTitle');
+  const loadViews = {
+    suspension:[[4,1,72], [14,-1,68], [31,5,65], [54,13,84], [85,4,89]],
+    stay:[[4,1,72], [14,-1,68], [43,12,84], [58,6,86]],
+  };
+  let followLoad=true;
   const partOptions = [[],['MainCable','Hangers'],['Tower'],['Road','Truss']];
   const poses = [
     {az:-.28, el:.32, distance:211, x:0, y:-12},
     {az:0, el:.012, distance:235, x:0, y:-15},
     {az:.7, el:.12, distance:48, x:47, y:5},
-    {az:-.20, el:.23, distance:195, x:0, y:-8},
+    {az:-.24, el:.23, distance:78, x:4, y:2},
   ];
   const focus = new THREE.Vector3();
   const lookAt = new THREE.Vector3();
@@ -277,6 +282,7 @@
   }
   function choose(next) {
     view=next;
+    followLoad=true;
     const pose=poses[next];
     azimuth=pose.az-(next===0 && moving ? .17 : 0);
     elevation=pose.el+(next===0 && moving ? .045 : 0);
@@ -318,6 +324,7 @@
   });
   function zoom(factor) {
     touring=false;
+    if(view===3) followLoad=false;
     distance=THREE.MathUtils.clamp(distance*factor,12,540);
   }
   $('zoomIn').onclick=()=>zoom(.82);
@@ -406,7 +413,10 @@
       const after=Math.hypot(event.clientX-other[0],event.clientY-other[1]);
       if(after>7) zoom(before/after);
     } else if(view!==1) {
-      if (moved>3) touring=false;
+      if (moved>3) {
+        touring=false;
+        if(view===3) followLoad=false;
+      }
       azimuth-=dx*.006;
       elevation=THREE.MathUtils.clamp(elevation+dy*.004,-.18,1.25);
     }
@@ -456,10 +466,15 @@
     }
     if(view===3) {
       const loadPath=loadPaths[active.type];
-      const nextStage=Math.floor(elapsed/2.05)%loadPath.length;
+      const nextStage=Math.floor(elapsed/2.65)%loadPath.length;
       if(stage!==nextStage) {
         stage=nextStage;
         highlight(loadPath[stage]);
+        if(followLoad) {
+          const [x,y,range]=loadViews[active.type][stage];
+          focus.set(x,y,0);
+          if(!reducedMotion) distance=range;
+        }
         hint.textContent='传力原理示意 · '+loadPath[stage].map(name=>labels()[name]).join(' ');
       }
     }

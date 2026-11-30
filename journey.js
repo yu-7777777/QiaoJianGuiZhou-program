@@ -16,23 +16,42 @@ for(let x of [295,705]){line(x,39,x,valley(x),'#b9ab93',6);line(x+4,39,x+4,valle
 function cable(x){return x<295?118-(x-170)*79/125:x>705?39+(x-705)*79/125:39+62*(1-((x-500)/205)**2)}
 for(let x=170;x<830;x+=5){line(x,cable(x),x+5,cable(x+5),'#935443',1.6);if(x%15===5)line(x,cable(x),x,118,'#766f5e',1)}
 line(120,119,880,119,'#503d31',3);
-const mix=$('roadMix'),path=$('routeInk'),scene=$('journey');let frame=0,phase='ready';
+const mix=$('roadMix'),path=$('routeInk');let frame=0,phase='ready';
 function altitude(t){const winding=(Math.sin(Math.PI*t)**1.2)*(99+26*Math.sin(t*18)+16*Math.sin(t*34));return 118+winding*(1-mix.value/100)}
 function trace(fn){let d='';for(let i=0;i<=120;i++){let t=i/120;d+=(i?'L':'M')+(120+760*t)+','+fn(t)}path.setAttribute('d',d)}
 function car(t){let p=path.getPointAtLength(path.getTotalLength()*t);$('traveller').setAttribute('transform','translate('+p.x+' '+p.y+')')}
 function road(){trace(altitude);car(0);ink.style.opacity=.18+.82*mix.value/100}
 mix.oninput=road;
-function graph(){const plot=$('plot');plot.replaceChildren();const region=$('region').selectedIndex,concentrated=$('scenario').selectedIndex;
- const values=[96,98,100,...(region===2?[102,104]:region===0?(concentrated?[110,120]:[106,112]):(concentrated?[97,94]:[104,109]))];const y=v=>220-(v-90)*5;
- for(let v of [90,100,110,120]){element(plot,'path',{d:'M120 '+y(v)+'H880',stroke:'#adb9a6'});element(plot,'text',{x:78,y:y(v)+5},String(v))}
- for(let i=0;i<5;i++)element(plot,'text',{x:120+190*i,y:257,'text-anchor':'middle'},['前两期','前一期','2025.09 通车','后一期','后两期'][i]);
- element(plot,'polyline',{points:values.map((v,i)=>(120+i*190)+','+y(v)).join(' '),stroke:'#30675d','stroke-width':4,fill:'none'});
- values.forEach((v,i)=>element(plot,'circle',{cx:120+i*190,cy:y(v),r:5,fill:'#30675d'}));element(plot,'text',{x:120,y:36},'住宿间夜数指数 · 通车期 = 100 · 假设数据');
- $('journeyNote').textContent=$('region').value+'在该假设下由 100 变为 '+values[4]+'。切换地区比较。情景曲线仅用于理解分配效应。'}
 function animate(duration,step,done){const start=performance.now();function tick(now){const t=Math.min(1,(now-start)/duration);step(t);if(t<1)frame=requestAnimationFrame(tick);else done()}frame=requestAnimationFrame(tick)}
-function reset(){cancelAnimationFrame(frame);phase='ready';mix.disabled=false;$('ride').disabled=false;$('ride').textContent='出发';scene.classList.remove('chart');$('chartSettings').hidden=true;$('roadSettings').hidden=false;$('traveller').style.display='';$('restart').hidden=true;$('journeyTitle').textContent='跟一趟车，过峡谷。';$('journeyNote').textContent='拖动滑块比较同一起讫点的两条路线，再出发。路线为概念示意。';road()}
-$('ride').onclick=()=>{if(phase!=='ready')return;phase='riding';mix.disabled=true;$('ride').disabled=true;$('ride').textContent='行驶中';$('restart').hidden=false;animate(3000,car,()=>{scene.classList.add('chart');$('traveller').style.display='none';$('journeyTitle').textContent='车到了，游客留下了吗？';graph();$('roadSettings').hidden=true;$('chartSettings').hidden=false;animate(720,p=>trace(t=>altitude(t)*(1-p)+232*p),()=>phase='chart')})};
-$('restart').onclick=reset;$('region').onchange=$('scenario').onchange=graph;
+function reset() {
+  cancelAnimationFrame(frame);
+  phase='ready';
+  mix.disabled=false;
+  $('ride').disabled=false;
+  $('ride').textContent='出发';
+  $('restart').hidden=true;
+  $('journeyNote').textContent='拖动滑块比较同一起讫点的两条路线，再出发。路线为概念示意。';
+  road();
+}
+$('ride').onclick=()=>{
+  if(phase!=='ready') return;
+  phase='riding';
+  mix.disabled=true;
+  $('ride').disabled=true;
+  $('ride').textContent='行驶中';
+  $('restart').hidden=false;
+  animate(3000,car,()=>{
+    phase='arrived';
+    $('ride').textContent='已抵达';
+    const link=document.createElement('a');
+    link.href='https://news.cctv.cn/2025/09/28/ARTIlYZXtEaNOb5XdC5r7o0N250928.shtml';
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    link.textContent='央视网通车报道';
+    $('journeyNote').replaceChildren('同一跨谷路段车程从约 120 分钟缩短至约 2 分钟。',link);
+  });
+};
+$('restart').onclick=reset;
 $('inspectBridge').onclick=event=>{
   const button=event.currentTarget;
   if(window.openStructureModel) {

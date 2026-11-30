@@ -10,7 +10,8 @@ import requests
 import streamlit as st
 from streamlit.components.v1 import html
 
-from county_workspace import analysis_export, observed_workspace
+from county_report import make_report
+from county_workspace import analysis_export, imported_observations, parse_observations
 from integrations import DISTRICTS, ask_deepseek, provider_link, search_bridges, search_public_sources, setting
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -149,87 +150,123 @@ def bridge_map():
         ))
 
 
-def travel_comparison(bridge):
-    comparisons = {row["bridge"]: row for row in read_rows("travel_comparisons.csv")}
-    with st.container(border=True):
+def travel_comparison(record):
+    with st.container(border=True, height="stretch"):
         st.subheader("通车前后 · 通达性")
-        record = comparisons.get(bridge)
-        if not record:
-            st.caption("该桥的同路段通车前后车程尚未收录。")
-            return
         before, after = (int(record[field]) for field in ("before_minutes", "after_minutes"))
         old, new, saving = st.columns(3)
         old.metric("通车前", f"约 {before} 分钟")
         new.metric("通车后", f"约 {after} 分钟")
         saving.metric("单程用时变化", f"少约 {before-after} 分钟")
-        st.caption(f"{record['journey']}。数值采用同一报道的口径，跨谷路段和高速全通道分别解读。")
+        st.caption(f"{record['journey']}。数值采用同一报道的口径。")
         st.link_button(record["source_name"], record["url"])
 
 
-def county_comparison(observations, counties, opening):
+def county_comparison(observations, opening):
     if not opening:
-        st.caption("该桥通车年尚待核对，先展示公开年度观测。")
         return
     rows = []
-    for name in counties:
-        data = observations[observations["county"] == name]
+    for county, data in observations.groupby("county"):
         before = data[data["year"] < opening]
         after = data[data["year"] > opening]
-        during = data[data["year"] == opening]
+        if before.empty or after.empty:
+            continue
+        old, new = before.iloc[-1], after.iloc[0]
         rows.append({
-            "县域": name,
-            "最近通车前年份": observation_label(before.iloc[-1]) if not before.empty else "待收录",
-            "通车当年": observation_label(during.iloc[-1]) if not during.empty else "待收录",
-            "最早通车后年份": observation_label(after.iloc[0]) if not after.empty else "待收录",
+            "县域": county,
+            "最近通车前年份": f"{old['year']} 年 · {old['value']:,.2f} {old['unit']}",
+            "最早通车后年份": f"{new['year']} 年 · {new['value']:,.2f} {new['unit']}",
         })
-    st.dataframe(rows, hide_index=True)
-    st.caption("同一指标，按来源年份摘录。通车当年单独列示。前后年度可能相隔多年，变化仅作描述。")
-
-
-def observation_label(row):
-    return f"{row['year']} 年 · {row['value']:,.2f} {row['unit']}"
+    if rows:
+        st.dataframe(rows, hide_index=True)
+        st.caption("按同一指标的实际发布年份对比。通车当年仍列在年度图中，跨年度变化作描述性解读。")
 
 
 def county_evidence():
-    cases = {row["bridge"]: row for row in read_rows("bridge_connections.csv")}
-    bridge = st.selectbox("选择要观察的桥梁", list(cases),
-                          index=list(cases).index(st.session_state.chart_bridge)
-                          if st.session_state.get("chart_bridge") in cases else 0)
-    case = cases[bridge]
-    counties = case["counties"].split("|") if case["counties"] else []
-    opening = int(case["opening"]) if case["opening"] else None
-    corridor, travel = st.columns([1, 1.45])
-    with corridor, st.container(border=True, height="stretch"):
-        st.subheader("这座桥连接哪里")
-        st.markdown(" **·** ".join(counties) if counties else "县域归属待核对")
-        st.write(case["scope"])
-        if opening:
-            st.caption(f"通车年　{opening}")
-        if case["source"]:
-            st.link_button("区位与通道出处", case["source"])
-    with travel:
-        travel_comparison(bridge)
-    st.subheader("县域面板 · 公开年度观测")
-    st.caption("选择指标查看桥址及通道沿线县域。GDP 为现价；消费、旅游和居民收入保持来源定义。")
-    observations, analysis_data = observed_workspace(DATA / "county_observations.csv", counties)
-    if observations.empty:
-        st.info("当前桥梁和指标的县域观测尚未收齐，可在上方补充有出处的 CSV。")
+    system = "使用系统数据"
+    source = st.radio("数据来源", [system, "上传 CSV"], horizontal=True)
+    if source == system:
+        frame = parse_observations(DATA / "county_observations.csv")
+    else:
+        frame = imported_observations()
+        if frame is None:
+            return
+    counties = set(frame["county"])
+    comparisons = {row["bridge"]: row for row in read_rows("travel_comparisons.csv")}
+    cases = {row["bridge"]: row for row in read_rows("bridge_connections.csv")
+             if counties.intersection(row["counties"].split("|")) or row["bridge"] in comparisons}
+    options = ["跨县比较", *cases]
+    bridge = st.selectbox("桥梁或比较范围", options, index=1 if source == system and cases else 0,
+                          key=f"county_bridge_{source}")
+    case = cases.get(bridge)
+    related = case["counties"].split("|") if case else []
+    opening = int(case["opening"]) if case and case["opening"] else None
+    record = comparisons.get(bridge)
+    if case:
+        columns = st.columns([1, 1.4]) if record else [st.container()]
+        with columns[0], st.container(border=True, height="stretch"):
+            st.subheader("关联县域")
+            st.write(case["scope"])
+            if opening:
+                st.caption(f"通车年　{opening}")
+            if case["source"]:
+                st.link_button("区位与通道出处", case["source"])
+        if record:
+            with columns[1]:
+                travel_comparison(record)
+    elif source != system:
+        with st.expander("按通车年分析"):
+            if st.checkbox("使用自定义通车年"):
+                opening = st.number_input("通车年", 1900, 2199, 2025, step=1)
+
+    focus = frame[frame["county"].isin(related)] if case else frame
+    if focus.empty:
         return
+    st.subheader("县域数据分析")
+    st.caption("按同一指标和单位查看已发布年份，点击报告可保存当前选择。")
+    key = f"county_{source}_{bridge}"
+    indicators = st.columns(2)
+    with indicators[0]:
+        indicator = st.selectbox("统计指标", sorted(focus["indicator"].unique()), key=f"{key}_indicator")
+    with indicators[1]:
+        options = sorted(focus.loc[focus["indicator"] == indicator, "unit"].unique())
+        unit = st.selectbox("单位", options, key=f"{key}_{indicator}_unit") if len(options)>1 else options[0]
+    matching = frame[(frame["indicator"] == indicator) & (frame["unit"] == unit)]
+    key = f"{key}_{indicator}_{unit}"
+    all_counties = sorted(matching["county"].unique())
+    selection = st.multiselect("展示县域", all_counties,
+                               default=[county for county in all_counties if not case or county in related],
+                               key=f"{key}_counties")
+    current = matching[matching["county"].isin(selection)].sort_values(["county", "year"])
+    if current.empty:
+        return
+    years = sorted(current["year"].unique())
+    if len(years) > 1:
+        first, last = st.select_slider("观测年份", years, value=(years[0], years[-1]), key=f"{key}_{selection}_years")
+        current = current[current["year"].between(first, last)]
+    st.caption(f"{indicator} · {unit} · {len(current)} 条实际观测")
     with st.container(border=True):
-        if observations["year"].nunique() > 1:
-            st.line_chart(observations, x="year", y="value", color="county")
+        if current["year"].nunique() > 1:
+            st.line_chart(current, x="year", y="value", color="county", x_label="年份", y_label=unit)
         else:
-            st.bar_chart(observations, x="county", y="value", color="county")
-        county_comparison(observations, counties, opening)
-        with st.expander("每条数据的来源与口径"):
-            st.dataframe(observations, hide_index=True, column_config={
+            st.bar_chart(current, x="county", y="value", color="county", y_label=unit)
+        county_comparison(current, opening)
+        with st.expander("观测与原始出处"):
+            st.dataframe(current, hide_index=True, column_config={
                 "county": "县域", "year": st.column_config.NumberColumn("年份", format="%d"),
                 "indicator": "指标", "value": "数值", "unit": "单位",
                 "publication": "资料名称", "url": st.column_config.LinkColumn("原始出处"),
             })
-        st.download_button("导出当前县域观测", observations.to_csv(index=False).encode("utf-8-sig"),
-                           "县域公开观测.csv", "text/csv")
-    analysis_export(analysis_data, opening)
+    effects, cohort = analysis_export(matching, opening, key)
+    pdf, csv = st.columns(2)
+    with pdf:
+        st.download_button("下载分析报告（PDF）",
+                           lambda: make_report(current, source, bridge if case else None, opening,
+                                               effects, cohort, record),
+                           "桥见贵州-县域数据分析报告.pdf", "application/pdf", on_click="ignore")
+    with csv:
+        st.download_button("下载当前观测 CSV", current.to_csv(index=False).encode("utf-8-sig"),
+                           "县域公开观测.csv", "text/csv", on_click="ignore")
 
 
 def evidence_library():
@@ -254,7 +291,7 @@ def ai_view():
     st.caption("提交的问题与公开资料会发送给 DeepSeek。县域上传文件仅用于当前会话分析。")
     key = setting("DEEPSEEK_API_KEY")
     if not key:
-        st.info("在线问答待配置服务端密钥。下方可查离线知识库。")
+        st.info("本次线上部署尚未启用 DeepSeek。可先使用下方离线知识库。")
         return
     search_key = setting("BRAVE_SEARCH_API_KEY")
     with st.form("deepseek"):

@@ -99,30 +99,4 @@
   };
   window.syncBridgeStats();
   renderRank();
-
-  const form = $('costInputs');
-  function calculate() {
-    const output = $('costResults');
-    if (!form.checkValidity()) {output.textContent='请输入各项范围内的有效数值。';return;}
-    const inputs = form.elements;
-    const trips = inputs.traffic.valueAsNumber*365;
-    const hours = trips*inputs.minutes.valueAsNumber/60;
-    const timeCost = hours*inputs.value.valueAsNumber;
-    const runningCost = trips*inputs.distance.valueAsNumber*inputs.rate.valueAsNumber;
-    const metrics = [
-      ['年节省车时',hours,'车小时'],['年节省时间成本',timeCost,'元'],
-      ['年节省车辆运行成本',runningCost,'元'],['两项成本合计',timeCost+runningCost,'元']
-    ];
-    output.replaceChildren();
-    for (const [label,value,unit] of metrics) {
-      const term = document.createElement('dt');
-      term.textContent = label;
-      const amount = document.createElement('dd');
-      amount.textContent = number.format(value)+' '+unit;
-      output.append(term,amount);
-    }
-  }
-  form.addEventListener('input',calculate);
-  form.addEventListener('submit',event=>event.preventDefault());
-  calculate();
 })();

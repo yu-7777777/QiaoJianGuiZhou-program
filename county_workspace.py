@@ -1,65 +1,77 @@
-"""Prepare observed county data and explicit cohort exports."""
+"""Validate dated economic observations and show estimates for complete panels."""
 
 from io import BytesIO
 from math import isfinite, sqrt
+from urllib.parse import urlparse
 
 import pandas as pd
 import streamlit as st
 
 COLUMNS = ["county", "year", "indicator", "value", "unit", "publication", "url"]
 IDENTITY = ["county", "year", "indicator", "unit"]
+LEGACY = {"county", "group", "year", "value"}
+GROUPS = {"node", "hinterland", "control"}
+METHOD = "以通车前一年为基期，按县等权计算各期变化与可比县同期变化之差。95% 区间为逐期 Welch 近似。需结合平行趋势及同期政策解读。"
 
 
-def parse_observations(source):
-    """Validate the public ledger schema for an additional data file."""
+def parse_observations(source, metadata=None):
     data = pd.read_csv(source, dtype="string", encoding="utf-8-sig")
-    if list(data.columns) != COLUMNS or data.empty:
-        raise ValueError("请使用账本导出的七列表头，并至少填写一条观测。")
-    for column in COLUMNS:
-        data[column] = data[column].str.strip()
-    if data.isna().any().any() or data.eq("").any().any():
-        raise ValueError("每条观测都需填写县域、年份、指标、数值、单位、资料名称和出处。")
-    if not data["year"].str.fullmatch(r"\d{4}").all():
-        raise ValueError("年份必须为四位数字。")
+    fields = set(data.columns)
+    if fields == LEGACY and metadata:
+        data = data.assign(**metadata)
+        fields = set(data.columns)
+    if data.empty or fields not in (set(COLUMNS), {*COLUMNS, "group"}):
+        raise ValueError("请使用公开观测 CSV 的七列表头，可附加 group。旧版四列表头须填写下方的数据出处。")
+    data = data.apply(lambda values: values.str.strip())
+    if data[COLUMNS].isna().any().any() or data[COLUMNS].eq("").any().any():
+        raise ValueError("每行须填写县域、年份、指标、数值、单位、资料名称和网址。")
+    if not data["year"].str.fullmatch(r"(?:19|20|21)\d{2}").all():
+        raise ValueError("年份须在 1900—2199 范围内，使用四位数字。")
     data["year"] = data["year"].astype(int)
     data["value"] = pd.to_numeric(data["value"], errors="coerce")
     if not data["value"].map(isfinite).all():
-        raise ValueError("数值列必须为有限数值。")
-    if not data["url"].str.match(r"^https?://[^\s]+$", case=False).all():
-        raise ValueError("出处需填写有效的 HTTP 或 HTTPS 链接。")
+        raise ValueError("数值列须填写有限数字。")
+    for url in data["url"].unique():
+        address = urlparse(url)
+        if address.scheme not in {"http", "https"} or not address.hostname or any(char.isspace() for char in url):
+            raise ValueError("出处须填写有效的 HTTP 或 HTTPS 网址。")
     if data.duplicated(IDENTITY).any():
-        raise ValueError("文件内有重复县域、年份、指标和单位的观测。")
-    return data
+        raise ValueError("文件内有重复县年记录，请合并相同县域、年份、指标和单位的观测。")
+    if "group" in data:
+        data["group"] = data["group"].fillna("")
+        if not data["group"].isin(GROUPS | {""}).all():
+            raise ValueError("group 可填写 node、hinterland 或 control。")
+    return data[[*COLUMNS, *([] if "group" not in data else ["group"])]]
+
+
+def completed_counties(frame, opening, window):
+    years = range(opening-window, opening+window+1)
+    counts = frame[frame["year"].isin(years)].groupby("county")["year"].nunique()
+    return sorted(counts[counts == len(years)].index)
 
 
 def prepare_cohorts(frame, treated, controls, role, opening, window):
-    if set(treated) & set(controls):
-        raise ValueError("处理组与可比县不能重叠。")
-    if min(len(treated), len(controls)) < 2:
-        raise ValueError("处理组和可比县各需至少两个县。")
+    if set(treated) & set(controls) or min(len(treated), len(controls)) < 2:
+        return None
+    complete = completed_counties(frame, opening, window)
+    if not set(treated+controls) <= set(complete):
+        return None
     years = range(opening-window, opening+window+1)
-    selected = frame[frame["county"].isin(treated+controls) & frame["year"].isin(years)]
-    missing = set((county, year) for county in treated+controls for year in years)
-    missing.difference_update(zip(selected["county"], selected["year"]))
-    if missing:
-        examples = "、".join(f"{county} {year}" for county, year in sorted(missing)[:4])
-        raise ValueError(f"缺少 {len(missing)} 条县年观测，例如 {examples}。")
-    analysis = selected[["county", "year", "value"]].assign(
-        group=selected["county"].map(lambda county: role if county in treated else "control")
-    )
-    return analysis[["county", "group", "year", "value"]].sort_values(["county", "year"])
+    selected = frame[frame["county"].isin(treated+controls) & frame["year"].isin(years)].copy()
+    selected["group"] = selected["county"].map(lambda county: role if county in treated else "control")
+    return selected.sort_values(["county", "year"])
 
 
 def cohort_effects(data, opening):
-    """Equal-weight county changes and pointwise conservative Welch intervals."""
+    """Equal-weight county changes with pointwise conservative Welch intervals."""
     panel = data.pivot(index=["group", "county"], columns="year", values="value")
     changes = panel.sub(panel[opening-1], axis=0)
-    ref = changes.xs("control")
+    reference = changes.xs("control")
     treatment = changes.loc[changes.index.get_level_values("group") != "control"]
-    effect = treatment.mean() - ref.mean()
-    standard_error = (treatment.var()/len(treatment) + ref.var()/len(ref)).map(sqrt)
-    criticals = [12.7063, 4.3027, 3.1825, 2.7765, 2.5706, 2.4470, 2.3647, 2.3061, 2.2622, 2.2282]
-    critical = criticals[min(len(treatment)-1, len(ref)-1, len(criticals))-1]
+    effect = treatment.mean() - reference.mean()
+    standard_error = (treatment.var()/len(treatment) + reference.var()/len(reference)).map(sqrt)
+    criticals = [12.7063, 4.3027, 3.1825, 2.7765, 2.5706, 2.4469, 2.3646, 2.306, 2.2622, 2.2281]
+    critical = criticals[min(len(treatment)-1, len(reference)-1, len(criticals))-1]
     margin = standard_error * critical
     result = pd.DataFrame({"差分估计": effect, "95% 区间下界": effect-margin, "95% 区间上界": effect+margin})
     result.index = result.index - opening
@@ -67,61 +79,59 @@ def cohort_effects(data, opening):
     return result
 
 
-def analysis_export(observations, opening=None):
-    with st.expander("配置县域面板与处理组"):
-        st.caption("选定同一口径的指标和分组。请先核实可比县的同期交通投资与通车前趋势。")
-        counties = sorted(observations["county"].unique())
-        left, right = st.columns(2)
-        with left:
-            treated = st.multiselect("处理组县域", counties)
-            year = st.number_input("通车年", 1900, 2100, opening or 2025)
-        with right:
-            controls = st.multiselect("可比县", counties)
-            window = st.selectbox("前后年度窗口", [3, 4, 5], index=1)
-        role = st.radio("处理组类型", ["节点县", "腹地县"], horizontal=True)
-        if not (treated or controls):
-            return
-        try:
-            data = prepare_cohorts(observations, treated, controls,
-                                   "node" if role == "节点县" else "hinterland", year, window)
-        except ValueError as error:
-            st.warning(str(error))
-            return
-        effects = cohort_effects(data, year)
+def analysis_export(observations, opening, key):
+    if opening is None:
+        return None, None
+    available = {window: completed_counties(observations, opening, window) for window in (3, 4, 5)}
+    windows = [window for window, counties in available.items() if len(counties) >= 4]
+    if not windows:
+        return None, None
+    with st.expander("同口径县域面板 · 双重差分"):
+        st.caption(METHOD)
+        window = st.selectbox("前后年度窗口", windows, key=f"{key}_window")
+        counties = available[window]
+        prefilled = {}
+        if "group" in observations:
+            labels = (observations[observations["year"].between(opening-window, opening+window)]
+                      .groupby("county")["group"].agg(set))
+            prefilled = {county: next(iter(values)) for county, values in labels.items()
+                         if county in counties and len(values) == 1}
+        role = st.radio("处理组类型", ["节点县", "腹地县"], horizontal=True, key=f"{key}_role")
+        code = "node" if role == "节点县" else "hinterland"
+        assignment_key = f"{key}_{window}_{code}"
+        treated = st.multiselect("处理组县域", counties,
+                                 default=[c for c in counties if prefilled.get(c) == code],
+                                 key=f"{assignment_key}_treated")
+        remaining = [c for c in counties if c not in treated]
+        controls = st.multiselect("可比县", remaining,
+                                  default=[c for c in remaining if prefilled.get(c) == "control"],
+                                  key=f"{assignment_key}_ref_{'|'.join(treated)}")
+        data = prepare_cohorts(observations, treated, controls, code, opening, window)
+        if data is None:
+            return None, None
+        effects = cohort_effects(data, opening)
         st.line_chart(effects)
-        st.caption("基期为通车前一年。区间为逐期保守近似，2025 年之类的通车年度可能包含通车前月份。")
-        st.download_button("下载当前分析的分组面板",
-                           data.to_csv(index=False).encode("utf-8-sig"),
-                           "县域研究面板.csv", "text/csv")
+        st.download_button("下载分组观测 CSV", data.to_csv(index=False).encode("utf-8-sig"),
+                           "县域研究面板.csv", "text/csv", on_click="ignore")
+        return effects, data
 
 
-def observed_workspace(path, focus_counties=None):
-    frame = parse_observations(path)
-    with st.expander("补充有出处的县域观测"):
-        st.caption("文件在当前会话读取，用于本页分析，不会发送给 DeepSeek。")
-        uploaded = st.file_uploader("县域面板 CSV", type="csv")
-        if uploaded:
-            try:
-                if uploaded.size > 5 * 1024 * 1024:
-                    raise ValueError("文件大小上限为 5 MiB。")
-                extra = parse_observations(BytesIO(uploaded.getvalue()))
-                merged = pd.concat([frame, extra], ignore_index=True)
-                if merged.duplicated(IDENTITY).any():
-                    raise ValueError("上传数据与已收录观测存在重复县年指标，请先核对版本。")
-                frame = merged
-                st.success(f"已在当前会话接入 {len(extra)} 条补充观测。")
-            except (ValueError, UnicodeError) as error:
-                st.error(f"无法接入该文件。{error}")
-    focused = frame[frame["county"].isin(focus_counties)] if focus_counties is not None else frame
-    if focused.empty:
-        return focused, focused
-    indicator = st.selectbox("统计指标", focused["indicator"].unique())
-
-    matching = frame[frame["indicator"] == indicator]
-    units = matching["unit"].unique()
-    unit = units[0] if len(units) == 1 else st.selectbox("单位", units)
-    matching = matching[matching["unit"] == unit]
-    counties = sorted(matching["county"].unique())
-    defaults = [county for county in counties if focus_counties is None or county in focus_counties]
-    selected = st.multiselect("展示县域", counties, default=defaults)
-    return matching[matching["county"].isin(selected)].sort_values(["county", "year"]), matching
+def imported_observations():
+    st.caption("CSV 使用 county,year,indicator,value,unit,publication,url 七列，可附加 group。")
+    file = st.file_uploader("上传带出处的县域 CSV", type="csv", max_upload_size=5)
+    if file is None:
+        return None
+    raw = file.getvalue()
+    metadata = None
+    try:
+        header = set(pd.read_csv(BytesIO(raw), nrows=0, encoding="utf-8-sig").columns)
+        if header == LEGACY:
+            st.caption("已识别旧版四列 CSV。请补齐整个文件统一使用的指标、单位和出处。")
+            labels = (("indicator", "指标名称"), ("unit", "单位"), ("publication", "资料名称"), ("url", "资料网址"))
+            metadata = {field: st.text_input(label) for field, label in labels}
+            if not all(str(value).strip() for value in metadata.values()):
+                return None
+        return parse_observations(BytesIO(raw), metadata)
+    except (ValueError, UnicodeError) as error:
+        st.error(f"无法读取上传文件。{error}")
+        return None
