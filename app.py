@@ -113,54 +113,42 @@ st.set_page_config(page_title=TITLE, layout="wide", initial_sidebar_state="expan
 # Independent welcome screen; internal navigation is rendered only after entry.
 if not st.session_state.get("entered_system", False):
     background = b64encode((ROOT / "huajiang-reference.jpg").read_bytes()).decode("ascii")
+    bridge_mark = """<svg viewBox="0 0 360 42" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-linejoin="round">
+        <path stroke-width="2.4" d="M2 32L66 5Q180 58 294 5L358 32M2 32H358M66 2V39M294 2V39"/>
+        <path stroke-width="1.25" d="M34 19V32M98 18V32M126 26V32M153 30V32M207 30V32M234 26V32M262 18V32M326 19V32M2 36H358"/>
+        <path stroke-width=".85" d="__TRUSS__"/>
+      </g></svg>""".replace("__TRUSS__", " ".join(f"M{x} 32l6 4 6 -4" for x in range(2, 347, 12)))
     st.html("""
     <style>
-    .stApp:has(.qiao-welcome) [data-testid="stMain"] {background:#101e25;overflow:auto}
-    .stApp:has(.qiao-welcome) [data-testid="stHeader"], .stApp:has(.qiao-welcome) [data-testid="stSidebar"] {display:none}
-    .stApp:has(.qiao-welcome) [data-testid="stMainBlockContainer"] {padding:0;max-width:none;width:100%;min-height:100dvh}
-    .stApp:has(.qiao-welcome) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {gap:0}
-    .qiao-welcome {position:relative;min-height:100dvh;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff;isolation:isolate;background:#101e25}
-    .qiao-welcome img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-    .qiao-welcome::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(9,24,32,.55),transparent 34%,transparent 56%,rgba(9,24,32,.75))}
-    .qiao-welcome .qiao-motion {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;overflow:hidden}
-    .qiao-intro,.qiao-stats {position:relative;z-index:1}
-    @media(prefers-reduced-motion:reduce){.qiao-welcome .qiao-motion{display:none}}
-    .qiao-welcome h1 {font-family:"Noto Serif SC","Noto Serif CJK SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;font-size:clamp(.85rem,3.3vw,3.8rem);white-space:nowrap;line-height:1.12;margin:0;padding:0;color:#fff;font-weight:900;letter-spacing:.045em;text-shadow:0 2px 4px #10242d,0 4px 16px #10242d}
-    .qiao-brand {display:block;font-size:1.22em;letter-spacing:.14em}
-    .qiao-subtitle {display:block;font-size:.57em;letter-spacing:.06em;margin-top:.3em}
-    .st-key-enter_landing button p {font-size:1.35rem;font-weight:750;line-height:1.3}
-    @media(max-height:650px){.qiao-brand{font-size:1em}.qiao-intro p{font-size:clamp(.85rem,1.35vw,1.2rem)}}
-    .qiao-intro {padding:clamp(.55rem,2vh,1.35rem) 1rem 0;max-width:95%}
-    .qiao-intro p {font-size:clamp(1rem,1.55vw,1.65rem);font-weight:700;line-height:1.5;margin:.45rem 0;color:#fff;text-shadow:0 2px 4px #10242d,0 0 12px #10242d}
-    .qiao-stats {margin-top:auto;margin-bottom:clamp(6rem,15vh,9rem);display:grid;grid-template-columns:repeat(3,1fr);width:min(85%,44rem);text-shadow:0 2px 8px #10242d}
-    .qiao-stats div+div {border-left:1px solid #ffffff55}
-    .qiao-stats strong {display:block;font-size:clamp(2rem,3.8vw,4rem);font-weight:800;line-height:1.15;color:#b9f4ff;text-shadow:0 2px 6px #10242d,0 0 12px #10242d}
-    .qiao-stats small {font-size:clamp(.9rem,1.3vw,1.3rem);font-weight:700}
-    .qiao-stats span {display:block;font-size:clamp(.9rem,1.3vw,1.3rem);font-weight:700;color:#fff;margin-top:.6rem;text-shadow:0 2px 5px #10242d,0 0 9px #10242d}
-    .st-key-enter_landing {position:fixed;bottom:clamp(1rem,4vh,2.5rem);left:50%;transform:translateX(-50%);width:min(80vw,calc(24rem - 4cm));z-index:20}
-    .st-key-enter_landing button {width:100%;min-height:3.2rem;background:#16343dee;color:#fff;border:1px solid #80c9cf;border-radius:10px;font-size:1.35rem;font-weight:750}
-    .st-key-enter_landing button:hover {background:#24535d;color:white;border-color:#b1f1ed}
-    </style>
-    <div class="qiao-welcome">
-      <img alt="" src="data:image/jpeg;base64,__BACKGROUND__">
-      
-      <div class="qiao-intro">
-        <h1><span class="qiao-brand">桥见贵州</span><span class="qiao-subtitle">从山地通达性到县域内需</span></h1><svg width="220" height="30" viewBox="0 0 220 30" aria-hidden="true"><path d="M0 24H220M0 24L40 3Q110 38 180 3L220 24M40 1V28M180 1V28M66 13V24M92 19V24M128 19V24M154 13V24" fill="none" stroke="#ffe1a2" stroke-width="2"/></svg>
-        <p>3.2 万座公路桥，世界前 100 座高桥近半。</p>
-        <p>但桥的价值不在高度，而在它如何改变一个县的可达性、要素流向与发展机会。</p>
-      </div>
-      <div class="qiao-stats">
-        <div><strong>625<small> 米</small></strong><span>世界第一高桥</span></div>
-        <div><strong>3.2<small> 万座</small></strong><span>全省公路桥梁</span></div>
-        <div><strong>近半</strong><span>世界前 100 座高桥</span></div>
-      </div>
-    </div>
-    """.replace("__BACKGROUND__", background))
-    def enter_system():
+    .stApp:has(.qiao-welcome) :is([data-testid="stHeader"],[data-testid="stSidebar"]){display:none}
+    .stApp:has(.qiao-welcome) [data-testid="stMain"]{background:#f1f3ee}
+    .stApp:has(.qiao-welcome) [data-testid="stMainBlockContainer"]{max-width:none;padding:6px;width:100%}
+    .st-key-cover{box-sizing:border-box;min-height:calc(100svh - 12px);border-radius:6px;
+      padding:clamp(52px,12vh,120px) 6.8vw 60px;
+      background:linear-gradient(90deg,#09292fed 0%,#102e36bd 36%,#102d3638 74%),url(data:image/jpeg;base64,__BACKGROUND__) center 30%/cover}
+    .qiao-welcome{color:#fff}.qiao-welcome small{font:600 clamp(14px,1.5vw,19px)/1.6 "Songti SC",SimSun,serif;letter-spacing:.16em}
+    .qiao-welcome h1{font:normal clamp(58px,8.8vw,120px)/1.15 "Kaiti SC","STKaiti","KaiTi","Noto Serif CJK SC",SimSun,serif;
+      margin:.22em 0 .12em;padding:0;letter-spacing:.06em;color:#fff;text-shadow:0 2px 10px #102e36}
+    .qiao-welcome svg{display:block;width:min(31vw,360px);min-width:210px;color:#ffd58b}
+    .qiao-welcome p{color:#fff;font-size:clamp(21px,2.6vw,36px);margin:1.1em 0 .7em}
+    .st-key-cover_actions button{border-radius:40px;padding:9px 21px;min-height:50px;background:#f7eac5;color:#12383c;border:1px solid #f7eac5}
+    .st-key-cover_actions button p{font-size:clamp(16px,1.55vw,23px);font-weight:700}
+    .st-key-cover_actions .st-key-enter_county button{color:white;background:#153a40;border-color:#b3d2cc}
+    .st-key-cover_actions .st-key-enter_county button p:before{content:"关岭 ━ 贞丰";display:block;color:#ffda94;font:600 13px/1.4 sans-serif;letter-spacing:.12em}
+    .st-key-cover_actions button:hover{box-shadow:0 0 0 2px #ffda94}
+    </style>""".replace("__BACKGROUND__", background))
+    def enter_system(section):
         st.session_state.entered_system = True
-        st.session_state.section = "首页总览"
-    with st.container(key="enter_landing"):
-        st.button("探索桥梁结构 →", on_click=enter_system, key="enter_system", width="stretch")
+        st.session_state.section = section
+
+    with st.container(key="cover"):
+        st.html('<div class="qiao-welcome"><small>贵州山地交通　·　花江峡谷大桥</small>'
+                '<h1 class="qiao-brand">桥见贵州</h1>' + bridge_mark +
+                '<p>从山地通达性到县域内需</p></div>')
+        with st.container(key="cover_actions", horizontal=True, vertical_alignment="center"):
+            st.button("探索六座大桥", on_click=enter_system, args=("桥梁图鉴",), key="enter_system")
+            st.button("打开桥通县域", on_click=enter_system, args=(ECONOMY,), key="enter_county")
     st.stop()
 
 st.html("""
