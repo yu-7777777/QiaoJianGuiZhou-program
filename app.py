@@ -284,12 +284,47 @@ st.html("""<style>
 [data-testid="stMetric"] {background:#244657;border:1px solid #36596D;border-radius:10px;padding:1rem}
 [data-testid="stMetricValue"] {color:#65DCEB}
 </style>""")
-st.html(("<style>"+"\n.stApp:has(.module-screen) [data-testid=\"stMain\"]{background:linear-gradient(120deg,#17618b55,#c5edff22),url(\"data:image/png;base64,__BG__\") center/cover fixed!important;color:#073b60}\n.stApp:has(.module-screen) [data-testid=\"stMainBlockContainer\"]{padding:2rem 1.6rem 1rem}\n.stApp:has(.module-screen) [data-testid=\"stSidebar\"]{background:linear-gradient(150deg,#104669,#246f93 65%,#135577)!important;border-right:1px solid #a0eaff}\n.stApp:has(.module-screen) [data-testid=\"stSidebar\"] h1{font-family:SimSun,serif;color:#fff4d8;font-size:2.5rem}\n.stApp:has(.module-screen) [data-testid=\"stSidebar\"] label{color:white!important;font-size:1.15rem;font-weight:700;padding:1rem .5rem}\n.stApp:has(.module-screen) [data-testid=\"stSidebar\"] label:has(input:checked){background:linear-gradient(110deg,#169dc8,#236d92);border:1px solid #a4f5ff;box-shadow:0 0 12px #4ce5ff}\n.stApp:has(.module-screen) [data-testid=\"stMain\"] h1{font-family:SimSun,serif;color:white!important;text-shadow:0 2px 6px #164e70;font-size:2.7rem}\n.stApp:has(.module-screen) [data-testid=\"stMain\"] :is(h2,h3){color:#073b60!important;font-weight:800}\n.stApp:has(.module-screen) [data-testid=\"stVerticalBlockBorderWrapper\"],.stApp:has(.module-screen) [data-testid=\"stMetric\"]{background:linear-gradient(145deg,#f2fbffed,#bce7f6ed)!important;border:2px solid #d9faff!important;border-radius:16px;box-shadow:0 0 9px #5be8ff,0 4px 12px #103d6655;color:#073b60}\n.stApp:has(.module-screen) [data-testid=\"stMetric\"]{padding:1rem}\n.stApp:has(.module-screen) [data-testid=\"stMetricLabel\"] p{color:#073b60;font-weight:800;font-size:1.1rem}\n.stApp:has(.module-screen) [data-testid=\"stMetricValue\"]{color:#007cab!important;font-weight:800;font-size:clamp(1.2rem,2.1vw,2.4rem)}\n.stApp:has(.module-screen) [data-testid=\"stMetricDelta\"]{font-weight:700}\n.stApp:has(.module-screen) [data-testid=\"stMain\"] button[kind=\"secondary\"]{background:#d5f3ff;color:#073b60;border-color:#64c6e5}\n.stApp:has(.module-screen) [data-testid=\"stVerticalBlockBorderWrapper\"] p{color:#073b60}\n.stApp:has(.module-screen) .section-lead{color:white;text-shadow:0 1px 4px #164e70}\n.qiao-path{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}\n.qiao-path span{flex:1;min-width:110px;text-align:center;padding:14px 8px;background:linear-gradient(120deg,#e9fbff,#9edff5);border:1px solid white;border-radius:8px;font-weight:800;color:#073b60}\n.qiao-path b{color:#159bc3;font-size:1.5rem}\n"+"</style>").replace("__BG__", b64encode((ROOT / "static" / "qiao-landing-background.png").read_bytes()).decode("ascii")))
+
 with st.sidebar:
     st.title("桥见贵州")
     st.caption("从山地通达性到县域内需")
     section = st.radio("系统导航", list(PAGES), key="section", label_visibility="collapsed")
 st.html('<span class="module-screen" aria-hidden="true"></span>')
+# Shared light visual system; each module has its own abstract landscape motif.
+from urllib.parse import quote
+motifs = {
+    "首页总览": ("#d9f2ff", "#75b9df", "M0 420L180 240 310 350 520 130 720 310 920 180 1200 390V700H0Z"),
+    "桥梁图鉴": ("#e3f5ff", "#8cc5e4", "M0 410Q300 90 600 410T1200 410 M0 430H1200 M180 430V190 M1020 430V190"),
+    "通道地图": ("#e3f5f5", "#8dc9df", "M0 450Q250 100 470 360T850 240T1200 420 M0 550Q350 250 650 500T1200 300"),
+    ECONOMY: ("#e7f6ed", "#a1cdd7", "M0 470L210 290 410 440 660 210 900 420 1200 280V700H0Z"),
+    "桥梁问答": ("#eaf4ff", "#a0c8ed", "M80 450L280 220 520 430 730 150 960 390 1150 200 M280 220L730 150 520 430 960 390"),
+    EVIDENCE: ("#eef8ff", "#a9cde4", "M0 500L200 420 400 460 600 260 800 330 1000 150 1200 210"),
+}
+pale, accent, path = motifs[section]
+svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700"><path d="{path}" fill="none" stroke="{accent}" stroke-width="3" opacity=".48"/><path d="{path}" transform="translate(0 28)" fill="none" stroke="{accent}" opacity=".25"/><g fill="{accent}" opacity=".35"><circle cx="280" cy="220" r="5"/><circle cx="730" cy="150" r="5"/><circle cx="960" cy="390" r="5"/></g></svg>'
+st.html("""
+<style>
+.stApp:has(.module-screen) [data-testid="stMain"]{background: url("data:image/svg+xml,__MOTIF__") center bottom/cover fixed,linear-gradient(150deg,__PALE__,#f4fbff 58%,__ACCENT__)!important;color:#103e60}
+.stApp:has(.module-screen) [data-testid="stMainBlockContainer"]{padding:1.8rem 1.6rem 1rem}
+.stApp:has(.module-screen) [data-testid="stSidebar"]{background:linear-gradient(155deg,#154e73,#277ca4 65%,#164f76)!important;border-right:1px solid #a0eaff}
+.stApp:has(.module-screen) [data-testid="stSidebar"] h1{font-family:SimSun,serif;color:#fff4d8;font-size:2.5rem}
+.stApp:has(.module-screen) [data-testid="stSidebar"] [role="radiogroup"]{width:100%;gap:.6rem}
+.stApp:has(.module-screen) [data-testid="stSidebar"] label{width:100%;box-sizing:border-box;color:white!important;font-size:1.15rem;font-weight:700;padding:.8rem .6rem;border-radius:10px}
+.stApp:has(.module-screen) [data-testid="stSidebar"] label p{font-size:1.15rem;color:white}
+.stApp:has(.module-screen) [data-testid="stSidebar"] label:has(input:checked){background:linear-gradient(110deg,#169dc8,#236d92);border:1px solid #a4f5ff;box-shadow:0 0 10px #4ce5ff}
+.stApp:has(.module-screen) [data-testid="stMain"] :is(h1,h2,h3,p,label){color:#103e60!important}
+.stApp:has(.module-screen) [data-testid="stMain"] h1{font-family:SimSun,serif;font-size:2.7rem}
+.stApp:has(.module-screen) [data-testid="stMain"] :is([data-testid="stVerticalBlockBorderWrapper"],[data-testid="stMetric"],[data-testid="stVerticalBlock"][style*="border"],[data-testid="stVerticalBlockBorderWrapper"] > div){background:linear-gradient(145deg,#f5fcff,#d5edf9)!important;border-radius:16px;color:#103e60}
+.stApp:has(.module-screen) [data-testid="stMetric"]{padding:1rem;border:2px solid #fff;box-shadow:0 0 9px #67d9ef,0 4px 12px #103d6622}
+.stApp:has(.module-screen) [data-testid="stMetricValue"]{color:#007cab!important;font-weight:800}
+.stApp:has(.module-screen) [data-testid="stMain"] :is(button,[data-baseweb="select"]>div,[data-baseweb="input"],[data-baseweb="textarea"],input,textarea){background:#eaf7ff!important;color:#103e60!important;border-color:#8fc9e0!important}
+.stApp:has(.module-screen) [data-testid="stMain"] [data-testid="stVegaLiteChart"]{background:#eaf7ff;border-radius:12px;padding:.5rem}
+.qiao-path{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.qiao-path span{flex:1;min-width:110px;text-align:center;padding:14px 8px;background:linear-gradient(120deg,#e9fbff,#9edff5);border:1px solid white;border-radius:8px;font-weight:800;color:#073b60}
+.qiao-path b{color:#159bc3;font-size:1.5rem}
+</style>
+""".replace("__MOTIF__", quote(svg,safe="")).replace("__PALE__",pale).replace("__ACCENT__",accent))
+
 
 if st.session_state.get("displayed_section") != section:
     st.session_state.displayed_section = section
@@ -331,11 +366,18 @@ if section == "首页总览":
             indicator = st.selectbox("统计指标", ["地区生产总值（现价）", "接待游客", "农村常住居民人均可支配收入", "社会消费品零售总额同比"])
             rows = [row for row in observations if row["county"] == "贞丰县" and row["indicator"] == indicator]
             frame = pd.DataFrame({"年份": [row["year"] for row in rows], rows[0]["unit"]: [float(row["value"]) for row in rows]})
-            st.line_chart(frame, x="年份", y=rows[0]["unit"], color="#65DCEB")
+            import altair as alt
+            unit = rows[0]["unit"]
+            base = alt.Chart(frame).encode(x=alt.X("年份:O", axis=alt.Axis(labelAngle=0)), y=alt.Y(f"{unit}:Q", scale=alt.Scale(zero=False)), tooltip=["年份",unit])
+            chart = (base.mark_area(color="#69cde9", opacity=.23) + base.mark_line(color="#079ac7", point=True, strokeWidth=3) + base.mark_text(dy=-13,color="#164e73").encode(text=alt.Text(f"{unit}:Q",format=".2f"))).properties(height=245).configure(background="#eaf7ff").configure_axis(labelColor="#164e73",titleColor="#164e73",gridColor="#c4dfed").configure_view(stroke=None)
+            st.altair_chart(chart,theme=None,width="stretch")
     with right:
         with st.container(border=True):
             st.subheader("贞丰县旅游收入 · 亿元")
-            st.bar_chart(pd.DataFrame({"年份": ["2024", "2025"], "亿元": [observation("旅游总收入", 2024), observation("旅游总收入", 2025)]}), x="年份", y="亿元", color="#E6B66E")
+            import altair as alt
+            base = alt.Chart(pd.DataFrame({"年份": ["2024", "2025"], "亿元": [observation("旅游总收入", 2024), observation("旅游总收入", 2025)]})).encode(x=alt.X("年份:O",axis=alt.Axis(labelAngle=0)),y="亿元:Q",tooltip=["年份","亿元"])
+            chart = (base.mark_bar(cornerRadiusEnd=8).encode(color=alt.Color("年份:N",scale=alt.Scale(range=["#27b5d7","#e4b65f"]),legend=None)) + base.mark_text(dy=-12,color="#164e73").encode(text=alt.Text("亿元:Q",format=".2f"))).properties(height=245).configure(background="#eaf7ff").configure_axis(labelColor="#164e73",titleColor="#164e73",gridColor="#c4dfed").configure_view(stroke=None)
+            st.altair_chart(chart,theme=None,width="stretch")
     with st.container(border=True):
         st.subheader("典型案例与研究发现")
         c1, c2, c3 = st.columns(3)
