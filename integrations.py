@@ -114,7 +114,7 @@ def ask_deepseek(question, context, api_key):
         "https://api.deepseek.com/chat/completions",
         headers={"Authorization": f"Bearer {api_key}"},
         json={
-            "model": setting("DEEPSEEK_MODEL", "deepseek-flash"),
+            "model": setting("DEEPSEEK_MODEL", "deepseek-chat"),
             "max_tokens": 650,
             "thinking": {"type": "disabled"},
             "messages": [
