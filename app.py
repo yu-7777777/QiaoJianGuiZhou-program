@@ -107,7 +107,7 @@ def render_page(index: int, height: int) -> None:
     html(document, height=height, scrolling=False, tab_index=0)
 
 
-st.set_page_config(page_title=TITLE, layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title=TITLE, layout="wide", initial_sidebar_state="expanded")
 
  
 # Independent welcome screen; internal navigation is rendered only after entry.
@@ -118,7 +118,7 @@ if not st.session_state.get("entered_system", False):
     st.html("""
     <style>
     .stApp:has(.qiao-welcome) [data-testid="stMain"] {background:#101e25;overflow:auto}
-    .stApp:has(.qiao-welcome) [data-testid="stHeader"] {display:none}
+    .stApp:has(.qiao-welcome) [data-testid="stHeader"], .stApp:has(.qiao-welcome) [data-testid="stSidebar"] {display:none}
     .stApp:has(.qiao-welcome) [data-testid="stMainBlockContainer"] {padding:0;max-width:none;width:100%;min-height:100dvh}
     .stApp:has(.qiao-welcome) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {gap:0}
     .qiao-welcome {position:relative;min-height:100dvh;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff;isolation:isolate;background:#101e25}
