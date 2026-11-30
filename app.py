@@ -311,7 +311,7 @@ st.html("""
 .stApp:has(.module-screen) [data-testid="stMain"] a[data-testid="stBaseLinkButton-secondary"]{background:#edf6f4;color:#123d44!important}
 .stApp:has(.module-screen) [data-testid="stSidebar"] p{color:#fff!important}
 .time-track{height:22px;border-radius:3px;background:repeating-linear-gradient(90deg,#3c6c72 0 calc(8.333% - 2px),#e3eeeb calc(8.333% - 2px) 8.333%);margin:.75rem 0}.time-track i{display:block;height:100%;background:#ba591c}
-.journey-ledger{padding:18px;background:#f2f7f4;color:#153d43}
+.change-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}.change-cards article{background:#eef6f1;border-top:3px solid #40786d;padding:18px;color:#163f3c}.change-cards strong{display:block;font:700 32px Georgia}.change-cards svg{display:block;width:100%;height:90px}.change-cards span{font-size:16px}.journey-ledger{padding:18px;background:#f2f7f4;color:#153d43}
 </style>
 """.replace("__MODULE_IMAGE__", module_background))
 

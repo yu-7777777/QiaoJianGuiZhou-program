@@ -1,5 +1,7 @@
 """Native Streamlit views for the bridge catalog, public evidence and AI."""
 
+from base64 import b64encode
+from html import escape
 import csv
 import json
 from pathlib import Path
@@ -109,7 +111,7 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons, home
         @media(max-width:730px){.details{width:min(230px,65%);max-height:40%;padding:8px}}
         </style><script>setAll(true);render();selectMode(true);</script></html>""")
     with st.container(key="channel_map"):
-        html(template.replace("__BRIDGE_DATA__", payload), height=680 if home else 557, scrolling=False, tab_index=0)
+        html(template.replace("__BRIDGE_DATA__", payload), height=800 if home else 790, scrolling=False, tab_index=0)
 
 
 
@@ -371,14 +373,24 @@ def bridge_map():
         ))
 
 
+def chart_image(content,width,height,label):
+    svg=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" font-family="sans-serif" font-size="17" text-anchor="middle" fill="#173e43">{content}</svg>'
+    data=b64encode(svg.encode()).decode()
+    st.html(f'<img alt="{escape(label,quote=True)}" style="display:block;width:100%;max-height:265px" src="data:image/svg+xml;base64,{data}">')
+
+
 def travel_comparison(record):
     with st.container(border=True, height="stretch", key="county_travel"):
         st.subheader("通车前后车程对比", anchor="county-travel")
         before, after = (int(record[field]) for field in ("before_minutes", "after_minutes"))
-        st.metric("跨谷单程节省", f"约 {before-after} 分钟")
-        st.html(f'<div class="journey-ledger"><strong>绕行　{before} 分钟</strong>'
-                f'<div class="time-track"><i style="width:{100*after/max(before,1):.2f}%"></i></div>'
-                f'<strong>桥面直达　{after} 分钟</strong><p>金色段为通车后用时，整条时间带为通车前用时。</p></div>')
+        st.markdown(f"**同一起点出发，跨谷单程少用约 {before-after} 分钟。**")
+        arcs = []
+        for i,(minutes,label,color) in enumerate([(before,"峡谷绕行","#386666"),(after,"桥面直达","#bf581d")]):
+            x=92+i*180
+            arcs.append(f'<circle cx="{x}" cy="88" r="56" fill="none" stroke="#d9e5df" stroke-width="9"/>'
+                f'<circle cx="{x}" cy="88" r="56" fill="none" stroke="{color}" stroke-width="9" pathLength="100" stroke-dasharray="{minutes/max(before,after)*100} 100" transform="rotate(-90 {x} 88)"/>'
+                f'<text x="{x}" y="95" font-size="32">{minutes}</text><text x="{x}" y="118" font-size="14">分钟</text><text x="{x}" y="170">{label}</text>')
+        chart_image("".join(arcs),360,184,"通车前后同尺度时间表盘")
         st.caption(f"{record['journey']}。数值采用同一报道的口径。")
         st.link_button(record["source_name"], record["url"])
 
@@ -411,7 +423,16 @@ def flower_county_snapshot(frame, related, opening):
     actual = visitors[visitors["year"] == year].sort_values("county")
     with st.container(border=True, height="stretch", key="county_snapshot"):
         st.subheader(f"{year} 年 · 两岸游客接待对比", anchor="county-visitor-comparison")
-        county_bar_chart(actual, "万人次", height=139)
+        ordered=actual.sort_values("value")
+        low,high=ordered.iloc[0],ordered.iloc[-1]
+        st.markdown(f"**两岸接待量相差 {high.value-low.value:,.2f} 万人次。**")
+        dots=[]
+        for i,row in enumerate([low,high]):
+            x=100+i*200
+            radius=52*(row.value/max(high.value,1))**.5
+            dots.append(f'<circle cx="{x}" cy="85" r="{radius}" fill="{["#d0e4df","#a1d3c5"][i]}" stroke="#36756c"/>'
+                f'<text x="{x}" y="92" font-size="20">{row.value:,.2f}</text><text x="{x}" y="163">{escape(str(row.county))}</text>')
+        chart_image("".join(dots),400,184,"两岸游客接待量，圆面积对应万人次")
         values = "，".join(f"{row.county} {row.value:,.2f} 万人次" for row in actual.itertuples())
         st.caption(f"{values}。这是通车前的县域对照，各地数值按公开资料原口径列示。")
         st.caption("数据出处　" + " · ".join(f"[{row.county}]({row.url})" for row in actual.itertuples()))
@@ -439,13 +460,16 @@ def county_radar(frame):
                       "增幅":recent["value"]/old["value"]-1})
     with st.container(border=True,key="county_radar"):
         st.subheader("贞丰县 · 四项指标的年度变化",anchor="county-radar")
-        st.caption("以 2024 年为基期，按 2025 年增幅排序。悬停可查看两年原值。")
-        base=alt.Chart(pd.DataFrame(table)).encode(
-            y=alt.Y("指标:N",sort="-x",title=None),x=alt.X("增幅:Q",axis=alt.Axis(format=".0%"),title="同比变化"),
-            tooltip=["指标:N","2024:Q","2025:Q","单位:N",alt.Tooltip("增幅:Q",format="+.1%")])
-        render_chart((base.mark_rule(color="#88b9ae",size=4).encode(x2=alt.value(0))+
-                      base.mark_circle(size=180,color="#146e60")+
-                      base.mark_text(dx=-8,dy=-13,align="right",fontSize=15,color="#18463f").encode(text=alt.Text("增幅:Q",format="+.1%"))).properties(height=220))
+        st.caption("以 2024 年为基期，按 2025 年增幅排序。每张图用相同的百分比刻度，并列出两年原值。")
+        ranked=sorted(table,key=lambda row:row["增幅"],reverse=True)
+        cards=[]
+        for row in ranked:
+            y=61-120*row["增幅"]
+            cards.append(f'<article><b>{row["指标"]}</b><strong>{row["增幅"]:+.1%}</strong>'
+                f'<svg viewBox="0 0 180 80" aria-hidden="true"><path d="M10 61H170" stroke="#abbbb6" stroke-dasharray="3 3"/>'
+                f'<path d="M10 61L170 {y}V61Z" fill="#a8d4c8"/><path d="M10 61L170 {y}" stroke="#176956" stroke-width="3"/></svg>'
+                f'<span>2024　{row["2024"]:,.2f}<br>2025　{row["2025"]:,.2f} {row["单位"]}</span></article>')
+        st.html('<div class="change-cards">'+"".join(cards)+'</div>')
         with st.expander("两年原值与公报"):
             st.dataframe(table,hide_index=True)
             for year in (2024,2025):
@@ -603,6 +627,21 @@ def evidence_library():
     render_chart((tile.mark_rect(stroke="white",strokeWidth=3).encode(color=alt.Color("指标数:Q",legend=None,
         scale=alt.Scale(range=["#dcefea","#78b6a8"])))+tile.mark_text(fontSize=16,color="#113b39").encode(text="指标数:Q")).properties(height=max(110,45*coverage["county"].nunique())))
     st.caption("每格是该县该年有公开记录的指标种数。空白格表示当前资料库暂无记录。")
+    st.subheader("哪些资料支撑这些观测？")
+    sources=frame.groupby("publication",as_index=False).size().rename(columns={"size":"观测条数"})
+    evidence=alt.Chart(sources).mark_bar(color="#408878").encode(
+        y=alt.Y("publication:N",sort="-x",title=None,axis=alt.Axis(labelLimit=280)),
+        x=alt.X("观测条数:Q",axis=alt.Axis(tickMinStep=1)),tooltip=["publication:N","观测条数:Q"])
+    render_chart(evidence.properties(height=max(150,32*len(sources))))
+    st.subheader("名录中哪些桥有可核对的主跨？")
+    spans=pd.DataFrame(read_rows("bridge_details.csv"))
+    spans["span_m"]=pd.to_numeric(spans["span_m"],errors="coerce")
+    spans=spans.dropna(subset=["span_m"])
+    extent=alt.Chart(spans).mark_circle(size=130,opacity=.85).encode(
+        x=alt.X("span_m:Q",title="主跨（米）"),y=alt.Y("structure:N",title=None),
+        href="engineering_source:N",tooltip=["name:N","structure:N","span_m:Q"])
+    render_chart(extent.properties(height=max(150,32*spans["structure"].nunique())))
+    st.caption("每个点对应一座有主跨记录的桥。点击圆点可打开工程资料。")
     official_statistics_view()
     root = DATA.parent
     document = (root / "index.html").read_text(encoding="utf-8")

@@ -21,6 +21,11 @@ function altitude(t){const winding=(Math.sin(Math.PI*t)**1.2)*(99+26*Math.sin(t*
 function trace(fn){let d='';for(let i=0;i<=120;i++){let t=i/120;d+=(i?'L':'M')+(120+760*t)+','+fn(t)}path.setAttribute('d',d)}
 function car(t){let p=path.getPointAtLength(path.getTotalLength()*t);$('traveller').setAttribute('transform','translate('+p.x+' '+p.y+')')}
 function road(){trace(altitude);car(0);ink.style.opacity=.18+.82*mix.value/100}
+const oldRoute=element(path.parentNode,'path',{fill:'none',stroke:'#783f2d','stroke-width':2,'stroke-dasharray':'5 4'});
+const directRoute=element(path.parentNode,'path',{d:'M120 118H880',fill:'none',stroke:'#185e5a','stroke-width':2});
+path.parentNode.insertBefore(oldRoute,path);path.parentNode.insertBefore(directRoute,path);
+const previous=mix.value;mix.value=0;trace(altitude);oldRoute.setAttribute('d',path.getAttribute('d'));mix.value=previous;
+$('journeyArt').insertAdjacentHTML('afterend','<div style="background:#eef4ed;color:#173c39;padding:12px 22px"><b>同一段跨谷路，单程省约 1 小时 58 分钟</b>　棕色虚线为通车前绕行，绿色直线为通车后过桥。路线为示意。</div>');
 mix.oninput=road;
 function animate(duration,step,done){const start=performance.now();function tick(now){const t=Math.min(1,(now-start)/duration);step(t);if(t<1)frame=requestAnimationFrame(tick);else done()}frame=requestAnimationFrame(tick)}
 function reset() {
