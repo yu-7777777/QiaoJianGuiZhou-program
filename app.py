@@ -26,8 +26,14 @@ PAGES = {
 }
 
 
+def asset_revision():
+    assets = [ROOT / "index.html", ROOT / "atlas.css", ROOT / "huajiang-reference.jpg"]
+    assets.extend(sorted(ROOT.glob("*.js")))
+    return tuple(asset.stat().st_mtime_ns for asset in assets)
+
+
 @st.cache_data(show_spinner=False)
-def load_visualizations() -> str:
+def load_visualizations(revision: tuple[int, ...]) -> str:
     """Inline bundled assets so the component needs no separate static server."""
     document = (ROOT / "index.html").read_text(encoding="utf-8")
 
@@ -77,7 +83,7 @@ def load_visualizations() -> str:
 
 def render_page(index: int, height: int) -> None:
     home = index == 3
-    document = load_visualizations().replace(
+    document = load_visualizations(asset_revision()).replace(
         "</html>",
         f"<script>openView({index});</script></html>",
     )
