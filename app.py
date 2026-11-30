@@ -113,12 +113,7 @@ st.set_page_config(page_title=TITLE, layout="wide", initial_sidebar_state="expan
 # Independent welcome screen; internal navigation is rendered only after entry.
 if not st.session_state.get("entered_system", False):
     background = b64encode((ROOT / "huajiang-reference.jpg").read_bytes()).decode("ascii")
-    bridge_mark = """<svg viewBox="0 0 360 42" aria-hidden="true">
-      <g fill="none" stroke="currentColor" stroke-linejoin="round">
-        <path stroke-width="2.4" d="M2 32L66 5Q180 58 294 5L358 32M2 32H358M66 2V39M294 2V39"/>
-        <path stroke-width="1.25" d="M34 19V32M98 18V32M126 26V32M153 30V32M207 30V32M234 26V32M262 18V32M326 19V32M2 36H358"/>
-        <path stroke-width=".85" d="__TRUSS__"/>
-      </g></svg>""".replace("__TRUSS__", " ".join(f"M{x} 32l6 4 6 -4" for x in range(2, 347, 12)))
+    wordmark = b64encode((ROOT / "static" / "bridge-wordmark.svg").read_bytes()).decode("ascii")
     st.html("""
     <style>
     .stApp:has(.qiao-welcome) :is([data-testid="stHeader"],[data-testid="stSidebar"]){display:none}
@@ -128,10 +123,13 @@ if not st.session_state.get("entered_system", False):
       padding:clamp(52px,12vh,120px) 6.8vw 60px;
       background:linear-gradient(90deg,#09292fed 0%,#102e36bd 36%,#102d3638 74%),url(data:image/jpeg;base64,__BACKGROUND__) center 30%/cover}
     .qiao-welcome{color:#fff}.qiao-welcome small{font:600 clamp(14px,1.5vw,19px)/1.6 "Songti SC",SimSun,serif;letter-spacing:.16em}
-    .qiao-welcome h1{font:normal clamp(58px,8.8vw,120px)/1.15 "Kaiti SC","STKaiti","KaiTi","Noto Serif CJK SC",SimSun,serif;
-      margin:.22em 0 .12em;padding:0;letter-spacing:.06em;color:#fff;text-shadow:0 2px 10px #102e36}
-    .qiao-welcome svg{display:block;width:min(31vw,360px);min-width:210px;color:#ffd58b}
-    .qiao-welcome p{color:#fff;font-size:clamp(21px,2.6vw,36px);margin:1.1em 0 .7em}
+    .qiao-welcome{display:grid;align-content:space-between;min-height:55svh}
+    .qiao-welcome h1{margin:0;padding:0;line-height:1}
+    .qiao-welcome .wordmark{display:block;width:min(52vw,730px);height:auto;filter:drop-shadow(0 3px 8px #08232980)}
+    .qiao-welcome p{color:#fff;font-size:clamp(21px,2.2vw,32px);margin:0;letter-spacing:.04em}
+    .st-key-cover_actions{margin-top:clamp(12px,3vh,35px)}
+    @media(max-width:680px){.qiao-welcome .wordmark{width:84vw}.qiao-welcome{min-height:51svh}
+      .st-key-cover{padding:8svh 6vw 42px;background-position:62% center}}
     .st-key-cover_actions button{border-radius:40px;padding:9px 21px;min-height:50px;background:#f7eac5;color:#12383c;border:1px solid #f7eac5}
     .st-key-cover_actions button p{font-size:clamp(16px,1.55vw,23px);font-weight:700}
     .st-key-cover_actions .st-key-enter_county button{color:white;background:#153a40;border-color:#b3d2cc}
@@ -144,7 +142,7 @@ if not st.session_state.get("entered_system", False):
 
     with st.container(key="cover"):
         st.html('<div class="qiao-welcome"><small>贵州山地交通　·　花江峡谷大桥</small>'
-                '<h1 class="qiao-brand">桥见贵州</h1>' + bridge_mark +
+                f'<h1 class="qiao-brand"><img class="wordmark" alt="桥见贵州" src="data:image/svg+xml;base64,{wordmark}"></h1>' 
                 '<p>从山地通达性到县域内需</p></div>')
         with st.container(key="cover_actions", horizontal=True, vertical_alignment="center"):
             st.button("探索六座大桥", on_click=enter_system, args=("桥梁图鉴",), key="enter_system")
