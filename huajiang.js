@@ -37,8 +37,8 @@
 
   const world = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, .2, 1400);
-  world.fog = new THREE.FogExp2(0x8ea5a8, .00235);
-  world.add(new THREE.HemisphereLight(0xc5e4ff, 0x596b56, 1.33));
+  world.fog = new THREE.FogExp2(0xa8c0c1, .00155);
+  world.add(new THREE.HemisphereLight(0xc5e4ff, 0x596b56, 1.12));
   const sun = new THREE.DirectionalLight(0xffdfb7, 2.55);
   sun.position.set(-86,134,62);
   world.add(sun);
@@ -80,6 +80,34 @@
     }
   }
 
+  // Attach hardware to the actual hanger endpoints in the embedded model.
+  const fittings = new Map();
+  const vertices = bridge.children.find(mesh=>mesh.name==='Hangers').geometry.attributes.position;
+  for(let i=0;i<vertices.count;i++){
+    const x=Math.round(vertices.getX(i)), side=Math.sign(vertices.getZ(i));
+    const key=x+','+side;
+    const top=Math.max(vertices.getY(i), fittings.get(key)?.y ?? -Infinity);
+    fittings.set(key,{x,y:top,z:side*2.25});
+  }
+  function hardware(name, entries){
+    const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),materials[name],entries.length);
+    const transform=new THREE.Object3D();
+    entries.forEach(([x,y,z,w,h,l],i)=>{
+      transform.position.set(x,y,z); transform.scale.set(w,h,l);
+      transform.updateMatrix();mesh.setMatrixAt(i,transform.matrix);
+    });
+    mesh.name=name;bridge.add(mesh);pickable.push(mesh);
+  }
+  hardware('Hangers',[...fittings.values()].flatMap(({x,y,z})=>[
+    [x,y,z,.46,.42,.55],[x,.18,z,.5,.64,.33]
+  ]));
+  const frames=[],markings=[];
+  for(let x=-108;x<=108;x+=3){
+    frames.push([x,-1.97,0,.16,.27,4.65]);
+    for(const z of [-2.23,2.23])frames.push([x,-1.94,z,.47,.45,.14]);
+  }
+  for(const z of [-1.91,1.91])markings.push([0,.448,z,219,.013,.07]);
+  hardware('Truss',frames);hardware('Markings',markings);
   const models = [{group:bridge,materials,pickable,type:'suspension'}];
   let active = models[0];
   let activeIndex = 0;
@@ -91,6 +119,7 @@
   const cutZ = 8;
   const clip = new THREE.Plane(new THREE.Vector3(0,0,-1),cutZ);
   const gorge = z => 18*Math.sin(z*.014) + 3*Math.sin(z*.045);
+  const ridgeWeight = distance => THREE.MathUtils.smoothstep(distance,20,70);
   function terrainHeight(x,z) {
     const offset = x-gorge(z);
     const distance = Math.abs(offset);
@@ -99,22 +128,27 @@
     const wall = THREE.MathUtils.smoothstep(distance, 15, 78+side*7);
     const hills = THREE.MathUtils.smoothstep(distance, 88, 160);
     const broad = 10*Math.sin(z*.031+side*1.92) + 4*Math.cos(x*.098+z*.12);
-    const facets = 2.7*Math.sin(x*.23+z*.15) + 1.1*Math.cos(z*.43-x*.29) +
-      .65*Math.sin(z*.81+x*.69);
+    const rib = Math.sin(z*.077 + x*.044 + 1.4*Math.sin(z*.032));
+    const joint = Math.abs(Math.sin(x*.068-z*.083+.55*Math.cos(z*.051)));
+    const ledge = Math.tanh(3.2*Math.sin(distance*.28+z*.042+rib));
+    const facets = 4.3*ridgeWeight(distance)*(Math.abs(rib)-.46)
+      + 2.6*ledge - 3.1*Math.exp(-joint*joint*26);
     const approach = 1-THREE.MathUtils.smoothstep(Math.abs(z), 2, 13);
     const base = -65+bank*6+wall*(48+broad+facets)+hills*(16+9*Math.sin(z*.035+x*.039));
     return THREE.MathUtils.lerp(base, -.68 + Math.min(5, (distance-109)*.07),
       approach * THREE.MathUtils.smoothstep(distance, 88, 109));
   }
-  const ground = new THREE.PlaneGeometry(580, 630, 310, 273);
+  const ground = new THREE.PlaneGeometry(580, 630, 430, 400);
   ground.rotateX(-Math.PI/2);
   const points = ground.attributes.position;
-  const soil = new THREE.Color(0x8a7a64), forest = new THREE.Color(0x345446);
-  const bare = new THREE.Color(0xaf9f8d), color = new THREE.Color();
+  const soil = new THREE.Color(0x625f54), forest = new THREE.Color(0x254e42);
+  const bare = new THREE.Color(0x928c7e), color = new THREE.Color();
   const shades = [];
   for (let i=0;i<points.count;i++) {
     const x = points.getX(i), z = points.getZ(i), y = terrainHeight(x,z);
     points.setY(i, y);
+    // Project along the valley and across tilted beds so the cliff face retains texel density.
+    ground.attributes.uv.setXY(i,(z+.28*x)/17,(y+.21*x+.09*z)/14);
     const slope = Math.hypot(terrainHeight(x+1,z)-y, terrainHeight(x,z+1)-y);
     const foliage = THREE.MathUtils.clamp(.93-slope*.56+.20*Math.sin(x*.33)*Math.sin(z*.37),0,1);
     color.copy(soil).lerp(bare, THREE.MathUtils.clamp((slope-.8)*.5,0,.75)).lerp(forest,foliage);
@@ -125,6 +159,39 @@
   ground.setAttribute('color', new THREE.Float32BufferAttribute(shades,3));
   ground.computeVertexNormals();
   const landMaterial = new THREE.MeshStandardMaterial({vertexColors:true, roughness:1});
+  // Periodic noise keeps the limestone grain continuous across texture seams.
+  const texSize=512, texels=new Uint8Array(texSize*texSize*4);
+  function stoneNoise(u,v,n,salt){
+    const ix=Math.floor(u*n), iy=Math.floor(v*n);
+    const hash=(a,b)=>{
+      let h=Math.imul(((a%n+n)%n)+salt,374761393)^Math.imul((b%n+n)%n,668265263);
+      h=Math.imul(h^(h>>>13),1274126177);
+      return ((h^(h>>>16))>>>0)/4294967296;
+    };
+    const smooth=t=>t*t*(3-2*t);
+    const fx=smooth(u*n-ix), fy=smooth(v*n-iy);
+    const mix=(a,b,t)=>a+(b-a)*t;
+    return mix(mix(hash(ix,iy),hash(ix+1,iy),fx),mix(hash(ix,iy+1),hash(ix+1,iy+1),fx),fy);
+  }
+  for(let j=0;j<texSize;j++)for(let i=0;i<texSize;i++){
+    const u=i/texSize,v=j/texSize;
+    const warp=stoneNoise(u,v,4,7), chips=stoneNoise(u,v,32,13);
+    const grain=stoneNoise(u,v,128,31);
+    const bedding=Math.abs(Math.sin(Math.PI*(9*v+1.12*warp+.18*chips)));
+    const seam=Math.exp(-bedding*bedding*54);
+    const cracks=Math.max(0,1-22*Math.abs(stoneNoise(u,v,8,17)-.5))*Math.max(0,2*warp-.65);
+    const tone=177+39*chips+31*grain-69*seam-55*cracks;
+    const k=(j*texSize+i)*4;
+    texels[k]=tone+4;texels[k+1]=tone+2;texels[k+2]=tone;texels[k+3]=255;
+  }
+  const limestone=new THREE.DataTexture(texels,texSize,texSize,THREE.RGBAFormat);
+  limestone.wrapS=limestone.wrapT=THREE.RepeatWrapping;
+  limestone.generateMipmaps=true;
+  limestone.minFilter=THREE.LinearMipmapLinearFilter;
+  limestone.magFilter=THREE.LinearFilter;
+  limestone.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  limestone.needsUpdate=true;
+  landMaterial.map=limestone;landMaterial.bumpMap=limestone;landMaterial.bumpScale=.48;
   const landscape=new THREE.Mesh(ground, landMaterial);
   world.add(landscape);
 
@@ -134,7 +201,15 @@
     return seed/4294967296;
   }
   const canopyMaterial = new THREE.MeshStandardMaterial({roughness:1, color:0xffffff});
-  const trees = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),canopyMaterial,6500);
+  const canopyShape=new THREE.IcosahedronGeometry(1,1);
+  const crown=canopyShape.attributes.position;
+  for(let i=0;i<crown.count;i++){
+    const x=crown.getX(i),y=crown.getY(i),z=crown.getZ(i);
+    const lobe=1+.23*Math.cos(5*Math.atan2(z,x)+y*3);
+    crown.setXYZ(i,x*lobe*(1-y*.28),y*1.35+.13*Math.cos(x*7+z*5),z*lobe);
+  }
+  canopyShape.computeVertexNormals();
+  const trees = new THREE.InstancedMesh(canopyShape,canopyMaterial,6500);
   const stem = new THREE.Object3D();
   const treeColors = [0x2b4636,0x405b3d,0x354e3d,0x50694b,0x334d45].map(hex=>new THREE.Color(hex));
   let treeCount=0;
@@ -143,7 +218,9 @@
     if (Math.abs(x-gorge(z))<21 || (Math.abs(z)<5 && Math.abs(x)>80)) continue;
     const slope=Math.hypot(terrainHeight(x+1,z)-y,terrainHeight(x,z+1)-y);
     if(slope>1.8 || random()<.26+slope*.19) continue;
-    const scale=.45+random()*1.2;
+    const cluster=Math.sin(x*.071+Math.sin(z*.04)*2)+Math.cos(z*.085-x*.031);
+    if(cluster<-.3) continue;
+    const scale=.36+random()*.87;
     stem.position.set(x,y+.43*scale,z);
     stem.scale.set(scale,scale*(.75+random()*.62),scale);
     stem.rotation.y=random()*6.28;
@@ -177,7 +254,7 @@
     const z=riverPoints.getZ(i);
     riverPoints.setXYZ(i,gorge(z)+riverPoints.getX(i)*48,riverLevel,z);
   }
-  const riverMaterial = new THREE.MeshStandardMaterial({color:0x4d8991,roughness:.36,metalness:.14,
+  const riverMaterial = new THREE.MeshStandardMaterial({color:0x356e75,roughness:.36,metalness:.14,
     bumpMap:waves,bumpScale:.29});
   const water=new THREE.Mesh(river, riverMaterial);
   world.add(water);
@@ -261,7 +338,7 @@
   const poses = [
     {az:-.28, el:.32, distance:211, x:0, y:-12},
     {az:0, el:.012, distance:235, x:0, y:-15},
-    {az:.7, el:.12, distance:48, x:47, y:5},
+    {az:.7, el:.12, distance:32, x:62, y:7},
     {az:-.24, el:.23, distance:78, x:4, y:2},
   ];
   const focus = new THREE.Vector3();

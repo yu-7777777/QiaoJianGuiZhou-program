@@ -22,7 +22,7 @@
       Road:0x4b5358,Rail:0xbbc6c6,Markings:0xede4c1,Anchorage:0xabb2a7,Arch:0x59a7a3,Columns:0x9cb3bd};
     const shapes = {
       box:new THREE.BoxGeometry(1,1,1),
-      round:new THREE.CylinderGeometry(1,1,1,7),
+      round:new THREE.CylinderGeometry(1,1,1,12),
       taper:new THREE.CylinderGeometry(.79,1,1,6),
     };
     const transform = new THREE.Object3D();
@@ -56,7 +56,7 @@
     box('Truss',0,-1,0,2*end,truss?.8:2.5,truss?6.7:5.8);
     for(let x=-end+2;x<end-1;x+=4) box('Markings',x,.7,0,2.1,.025,.10);
     for(const side of [-1,1]) {
-      const z=side*3.6;
+      const z=side*3.6; box('Markings',0,.71,side*3.2,2*end,.025,.09); box('Rail',0,1.42,z,2*end,.10,.10); for(let x=-end+3;x<end;x+=7) box('Truss',x,-1.55,0,.18,.4,7.1);
       box('Rail',0,1.16,z,2*end,.17,.17);
       for(let x=-end+1;x<end;x+=3.2) box('Rail',x,.90,z,.12,.52,.12);
       if(truss) {

@@ -20,7 +20,7 @@
   ];
 
   let scene, renderer, camera, current, index=0, drag;
-  let angle, elevation, zoom;
+  let angle, elevation, zoom, focusX=0, focusY=-7;
   const reset = () => {angle=.32; elevation=.32; zoom=1;};
   reset();
 
@@ -52,14 +52,22 @@
     camera.top=radius*h/w;
     camera.bottom=-camera.top;
     camera.updateProjectionMatrix();
-    const target=index<2 ? -7 : -23;
-    camera.position.set(260*Math.sin(angle)*Math.cos(elevation),
+    const target=focusY;
+    camera.position.set(focusX+260*Math.sin(angle)*Math.cos(elevation),
       target+260*Math.sin(elevation),260*Math.cos(angle)*Math.cos(elevation));
-    camera.lookAt(0,target,0);
+    camera.lookAt(focusX,target,0);
     renderer.render(scene,camera);
   }
 
   function highlight(key) {
+    const anchors=[
+      {Tower:[64,-4,1.8],MainCable:[41,15,4],Hangers:[35,6,5],Truss:[10,-2,5],Anchorage:[103,0,6]},
+      {Tower:[57,-4,1.8],MainCable:[40,12,3.8],Truss:[8,-2,5]},
+      {Arch:[45,-16,4],Columns:[60,-14,3.5],Anchorage:[85,-46,6]},
+      {Tower:[24,-24,2.5],Truss:[8,-2,5],Anchorage:[24,-51,5]}
+    ];
+    [focusX,focusY,zoom]=anchors[index][key] || [0,index<2?-7:-23,1];
+    if(!key) reset();
     for (const button of panel.children) button.setAttribute('aria-pressed',String(button.dataset.part===key));
     note.textContent=parts[index].find(([id])=>id===key)?.[2] || '点选构件，查看它如何参与承重。';
     for (const [name,material] of Object.entries(current?.materials || {})) {
@@ -96,13 +104,13 @@
   };
 
   function varyZoom(factor) {
-    zoom=Math.min(2.8,Math.max(.85,zoom*factor));
+    zoom=Math.min(8,Math.max(.85,zoom*factor));
     draw();
   }
 
   document.querySelectorAll('[data-type-zoom]').forEach(button=>button.onclick=()=>{
     const mode=button.dataset.typeZoom;
-    if(mode==='reset') {reset();draw();}
+    if(mode==='reset') {highlight('');}
     else varyZoom(mode==='in' ? 1.2 : 1/1.2);
   });
 
