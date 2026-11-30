@@ -65,8 +65,8 @@ st.set_page_config(page_title=TITLE, layout="wide", initial_sidebar_state="colla
 st.html("""
 <style>
 [data-testid="stMainBlockContainer"] {max-width:84rem;padding-top:3.1rem}
-[data-testid="stSegmentedControl"] {padding:.5rem .6rem;background:#142a32;border:1px solid #284b53;border-radius:14px}
-[data-testid="stSegmentedControl"] button {font-weight:600}
+[data-testid="stButtonGroup"] {padding:.5rem .6rem;background:#142a32;border:1px solid #284b53;border-radius:14px}
+[data-testid="stButtonGroup"] button {font-weight:600}
 .section-lead {color:#b8d0d0;line-height:1.75;max-width:62rem;margin:.15rem 0 1.25rem}
 .contest-track {color:#8de2d2;font-size:.92rem;letter-spacing:.07em;margin:0}
 </style>
