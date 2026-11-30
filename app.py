@@ -7,7 +7,7 @@ import re
 import streamlit as st
 from streamlit.components.v1 import html
 
-from public_views import ai_view, amap_config_script, bridge_map, county_evidence, evidence_library, read_rows
+from public_views import ai_view, amap_config_script, bridge_map, bridge_timeline, county_evidence, evidence_library, read_rows
 
 TITLE = "桥见贵州——从山地通达性到县域内需"
 ECONOMY = "桥通县域"
@@ -15,7 +15,7 @@ EVIDENCE = "数据来源与发现"
 
 ROOT = Path(__file__).resolve().parent
 PAGES = {
-    "首页总览": (3, 820),
+    "首页总览": None,
     "桥梁图鉴": (0, 820),
     "通道地图": None,
     ECONOMY: None,
@@ -200,13 +200,18 @@ st.html("""
     .stApp:has(.home-screen) [data-testid="stButtonGroup"] button{font-size:.78rem;min-height:1.72rem}
 }
 
+ .stElementContainer:has(.home-screen) {display:none}
+.stApp:has(.home-screen) [data-testid="stMain"] {overflow:auto}
+.stApp:has(.home-screen) [data-testid="stMainBlockContainer"] {height:auto;min-height:100dvh}
+.stApp:has(.home-screen) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {height:auto}
+.stApp:has(.home-screen) iframe[title="st.iframe"] {height: max(420px, calc(100dvh - 13rem))!important}
 </style>
 """)
 if st.session_state.get("section") not in PAGES:
     st.session_state.section = "首页总览"
 if st.session_state.section == "首页总览":
     with st.container(key="home_intro"):
-        st.html('<p class="contest-track home-screen"><span>贵州高校统计信息可视化大赛</span><span>内需扩容提质发展成果</span></p>')
+        st.html('<span class="home-screen" aria-hidden="true"></span>')
         st.title(TITLE)
 else:
     st.html('<span class="module-screen" aria-hidden="true"></span>')
@@ -231,10 +236,14 @@ st.html(f"""<script>
 </script>""", unsafe_allow_javascript=True)
 
 if section == "首页总览":
-    st.html("""
-    <p class="home-lead"><strong>越过峡谷之后</strong> 花江峡谷两岸的车程从约两小时缩短到约两分钟。
-    我们沿着桥接通的道路追踪出行、消费和就业，看看省下的时间给沿线县带来了什么变化。</p>
-    """)
+    bridge_timeline(
+        read_rows("bridge_catalog.csv"),
+        {row["name"]: row for row in read_rows("bridge_points.csv")},
+        {row["bridge"]: row for row in read_rows("bridge_connections.csv")},
+        {row["name"]: row for row in read_rows("bridge_details.csv")},
+        {row["bridge"]: row for row in read_rows("travel_comparisons.csv")},
+        home=True,
+    )
 elif section == ECONOMY:
     st.header("桥通县域 · 内需效应观察")
     st.html('<p class="section-lead">以桥梁为单位追踪两岸及通道沿线。先比较同一路段的出行时间，再对照各县在通车前后的消费、旅游和收入。图表标明数据出处，并区分已观察到的变化和待检验的影响。</p>')
