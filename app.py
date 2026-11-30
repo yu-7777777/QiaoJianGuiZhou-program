@@ -160,7 +160,7 @@ if not st.session_state.get("entered_system", False):
     """.replace("__BACKGROUND__", background).replace("__MOTION__", motion))
     def enter_system():
         st.session_state.entered_system = True
-        st.session_state.section = "桥梁图鉴"
+        st.session_state.section = "首页总览"
     with st.container(key="enter_landing"):
         st.button("探索桥梁结构 →", on_click=enter_system, key="enter_system", width="stretch")
     st.stop()
@@ -266,15 +266,19 @@ st.html("""
 """)
 if st.session_state.get("section") not in PAGES:
     st.session_state.section = "首页总览"
-if st.session_state.section == "首页总览":
-    with st.container(key="home_intro"):
-        st.html('<span class="home-screen" aria-hidden="true"></span>')
-        st.title(TITLE)
-else:
-    st.html('<span class="module-screen" aria-hidden="true"></span>')
-with st.container(key="site_nav"):
-    section = st.segmented_control("系统导航", list(PAGES), key="section", required=True,
-                                   selection_mode="single", label_visibility="collapsed", width="stretch")
+st.html("""<style>
+[data-testid="stSidebar"] {background:#142832;border-right:1px solid #34515d}
+[data-testid="stSidebar"] [role="radiogroup"] {gap:.55rem}
+[data-testid="stSidebar"] [role="radiogroup"] label {padding:.55rem .4rem;border-radius:8px}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {background:#254c54}
+[data-testid="stMetric"] {background:#1a3540;border:1px solid #34515d;border-radius:10px;padding:1rem}
+[data-testid="stMetricValue"] {color:#9ce8dd}
+</style>""")
+with st.sidebar:
+    st.title("桥见贵州")
+    st.caption("从山地通达性到县域内需")
+    section = st.radio("系统导航", list(PAGES), key="section", label_visibility="collapsed")
+st.html('<span class="module-screen" aria-hidden="true"></span>')
 
 if st.session_state.get("displayed_section") != section:
     st.session_state.displayed_section = section
@@ -293,14 +297,48 @@ st.html(f"""<script>
 </script>""", unsafe_allow_javascript=True)
 
 if section == "首页总览":
-    bridge_timeline(
-        read_rows("bridge_catalog.csv"),
-        {row["name"]: row for row in read_rows("bridge_points.csv")},
-        {row["bridge"]: row for row in read_rows("bridge_connections.csv")},
-        {row["name"]: row for row in read_rows("bridge_details.csv")},
-        {row["bridge"]: row for row in read_rows("travel_comparisons.csv")},
-        home=True,
-    )
+    st.title("贵州内需发展总览")
+    st.caption("基础设施 · 交通通达性 · 县域经济")
+    observations = read_rows("county_observations.csv")
+    travel = next(row for row in read_rows("travel_comparisons.csv") if row["bridge"] == "花江峡谷大桥")
+    def observation(indicator, year):
+        return next((float(row["value"]) for row in observations if row["county"] == "贞丰县" and row["year"] == str(year) and row["indicator"] == indicator), None)
+    cards = st.columns(4)
+    cards[0].metric("花江峡谷跨谷车程", f"{travel['before_minutes']} → {travel['after_minutes']} 分钟")
+    cards[1].metric("贞丰县旅游总收入 · 2025", f"{observation('旅游总收入', 2025):,.2f} 亿元")
+    cards[2].metric("贞丰县农村居民收入 · 2025", f"{observation('农村常住居民人均可支配收入', 2025):,.0f} 元")
+    cards[3].metric("固定资产投资", "待补充")
+    with st.container(border=True):
+        st.subheader("从交通基础设施到内需发展的研究逻辑")
+        steps = st.columns(5)
+        for col, label in zip(steps, ["基础设施建设", "通达性改善", "要素流动", "消费与投资", "居民增收"]):
+            col.markdown("**" + label + "**")
+        st.caption("研究机制示意，不代表已识别的因果效应。")
+    import pandas as pd
+    left, right = st.columns([1.35, 1])
+    with left:
+        with st.container(border=True):
+            st.subheader("县域经济发展趋势")
+            indicator = st.selectbox("统计指标", ["地区生产总值（现价）", "接待游客", "农村常住居民人均可支配收入", "社会消费品零售总额同比"])
+            rows = [row for row in observations if row["county"] == "贞丰县" and row["indicator"] == indicator]
+            frame = pd.DataFrame({"年份": [row["year"] for row in rows], rows[0]["unit"]: [float(row["value"]) for row in rows]})
+            st.line_chart(frame, x="年份", y=rows[0]["unit"])
+    with right:
+        with st.container(border=True):
+            st.subheader("贞丰县旅游收入 · 亿元")
+            st.bar_chart(pd.DataFrame({"年份": ["2024", "2025"], "亿元": [observation("旅游总收入", 2024), observation("旅游总收入", 2025)]}), x="年份", y="亿元")
+    with st.container(border=True):
+        st.subheader("典型案例与研究发现")
+        c1, c2, c3 = st.columns(3)
+        c1.markdown("**交通改善**")
+        c1.write("花江峡谷跨谷车程由约120分钟缩短至约2分钟。")
+        c2.markdown("**消费潜力**")
+        c2.write("贞丰县旅游总收入由42亿元增至45.26亿元。")
+        c3.markdown("**居民增收**")
+        c3.write("贞丰县农村居民人均可支配收入由14990元增至15814元。")
+        st.caption("县域年度变化不等于桥梁建设的因果效应。")
+        st.link_button("通车报道", travel["url"])
+        st.link_button("县域统计公报资料", next(row["url"] for row in observations if row["county"] == "贞丰县" and row["year"] == "2025"))
 elif section == ECONOMY:
     st.header("桥通县域 · 内需效应观察")
     st.html('<p class="section-lead">以桥梁为单位追踪两岸及通道沿线。先比较同一路段的出行时间，再对照各县在通车前后的消费、旅游和收入。图表标明数据出处，并区分已观察到的变化和待检验的影响。</p>')
