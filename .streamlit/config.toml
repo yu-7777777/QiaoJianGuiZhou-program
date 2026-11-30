@@ -6,6 +6,7 @@ secondaryBackgroundColor = "#172e36"
 textColor = "#e8f3f0"
 
 [server]
+enableStaticServing = true
 headless = true
 enableWebsocketCompression = true
 

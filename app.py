@@ -36,6 +36,8 @@ def load_visualizations(revision: tuple[int, ...]) -> str:
     document = (ROOT / "index.html").read_text(encoding="utf-8")
 
     def inline_script(match: re.Match[str]) -> str:
+        if match[1] in {"echarts.min.js", "economy.js"}:
+            return ""
         source = (ROOT / match[1]).read_text(encoding="utf-8")
         safe_source = re.sub(r"</script", lambda item: r"<\/" + item[0][2:], source,
                              flags=re.IGNORECASE)
@@ -46,6 +48,7 @@ def load_visualizations(revision: tuple[int, ...]) -> str:
         inline_script,
         document,
     )
+    document = document.replace('"static/bridge-photos/', '"app/static/bridge-photos/')
     reference = b64encode((ROOT / "huajiang-reference.jpg").read_bytes()).decode("ascii")
     document = document.replace('src="huajiang-reference.jpg"', f'src="data:image/jpeg;base64,{reference}"')
     for stylesheet in ("atlas.css", "bridge-location.css", "study-findings.css"):
@@ -98,7 +101,10 @@ def render_page(index: int, height: int) -> None:
             </div>""",
             1,
         )
-    html(document, height=height, scrolling=not home, tab_index=0)
+    if not home:
+        layout = (ROOT / "page-layout.js").read_text(encoding="utf-8")
+        document = document.replace("</html>", f"<style>html{{overflow:clip}}</style><script>{layout}</script></html>")
+    html(document, height=height, scrolling=False, tab_index=0)
 
 
 st.set_page_config(page_title=TITLE, layout="wide", initial_sidebar_state="collapsed")
@@ -108,12 +114,20 @@ st.html("""
     width:100%;max-width:none;padding:3.1rem clamp(.65rem,2vw,2rem) 1.2rem
 }
 [data-testid="stButtonGroup"] {
-    padding:.30rem .38rem;background:#142a32;border:1px solid #34535a;border-radius:12px
+    width:100%;padding:.35rem;background:#13262e;border:1px solid #34535a;border-radius:14px
+}
+[data-testid="stButtonGroup"] [role="radiogroup"] {
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;gap:.25rem;
 }
 [data-testid="stButtonGroup"] button {
+    justify-content:center;border:1px solid transparent;border-radius:9px!important;
     font-weight:600;white-space:nowrap;letter-spacing:.025em
 }
-[data-testid="stButtonGroup"] button[aria-pressed="true"] {
+@media(max-width:640px) {
+    [data-testid="stButtonGroup"] [role="radiogroup"] {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+[data-testid="stButtonGroup"] button[aria-checked="true"] {
     background:#8be0cd;color:#0b3033;border-color:#8be0cd
 }
 .home-lead {
@@ -122,6 +136,7 @@ st.html("""
 }
 .home-lead strong {color:#a4ecdc;margin-right:.55em}
 [data-testid="stVerticalBlockBorderWrapper"] {border-color:#36545c;border-radius:14px}
+.st-key-county_radar [data-testid="stVegaLiteChart"] {max-width:440px;margin-inline:auto}
 .section-lead {color:#b8d0d0;line-height:1.75;max-width:62rem;margin:.15rem 0 1.25rem}
 .contest-track {
     color:#a5ebdd;font-size:.83rem;line-height:1.5;letter-spacing:.045em;margin:0;
@@ -137,7 +152,6 @@ st.html("""
 }
 .stApp:has(.home-screen) .st-key-module_advance button {min-height:2.35rem}
 @media(max-width:760px) {
-    .st-key-channel_map iframe {height:695px!important}
     .contest-track {font-size:.72rem;letter-spacing:0}
 }
 .stApp:has(.home-screen) [data-testid="stHeader"] {background:transparent;pointer-events:none}
@@ -166,7 +180,23 @@ st.title(TITLE)
 if st.session_state.get("section") not in PAGES:
     st.session_state.section = "首页总览"
 section = st.segmented_control("系统导航", list(PAGES), key="section",
-                               selection_mode="single", label_visibility="collapsed") or "首页总览"
+                               selection_mode="single", label_visibility="collapsed", width="stretch") or "首页总览"
+
+if st.session_state.get("displayed_section") != section:
+    st.session_state.displayed_section = section
+    st.session_state.navigation_revision = st.session_state.get("navigation_revision", 0) + 1
+revision = st.session_state.navigation_revision
+st.html(f"""<script>
+(() => {{
+  const revision = {revision};
+  if (window.qiaoNavigationRevision === revision) return;
+  window.qiaoNavigationRevision = revision;
+  requestAnimationFrame(() => {{
+    document.querySelector('[data-testid="stMain"]')?.scrollTo({{top:0,behavior:'instant'}});
+    window.scrollTo({{top:0,behavior:'instant'}});
+  }});
+}})();
+</script>""", unsafe_allow_javascript=True)
 
 if section == "首页总览":
     st.html('<span class="home-screen" aria-hidden="true"></span>')
@@ -206,3 +236,27 @@ NEXT_LABELS = {
 with st.container(key="module_advance"):
     st.button(NEXT_LABELS[next_page], on_click=go_to_next, args=(next_page,),
               type="secondary", key="advance", width="stretch")
+
+if section in native_views:
+    st.html("""<script>
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const candidates = [
+    '.st-key-county_travel', '.st-key-county_radar', '.st-key-county_charts', '.st-key-channel_map',
+    '.findings-grid section', '.st-key-module_advance'
+  ];
+  const observer = new IntersectionObserver(entries => {
+    for (const {target,isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      target.animate([{opacity:.45,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],
+                     {duration:440,easing:'ease-out'});
+      observer.unobserve(target);
+    }
+  }, {threshold:.1});
+  document.querySelectorAll(candidates.join(',')).forEach(card => {
+    if (card.dataset.revealObserved) return;
+    card.dataset.revealObserved = 'true';
+    observer.observe(card);
+  });
+})();
+</script>""", unsafe_allow_javascript=True)

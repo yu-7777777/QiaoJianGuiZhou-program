@@ -25,8 +25,36 @@ window.placeAppDialog = dialog => {
   }, {once:true});
 };
 
+// Convert WGS84 bridge references into the GCJ-02 coordinates used by the map.
+function bridgePosition(bridge) {
+  const x=bridge.longitude-105, y=bridge.latitude-35;
+  const sin=Math.sin, pi=Math.PI;
+  const wave=(20*sin(6*x*pi)+20*sin(2*x*pi))*2/3;
+  const dLat=-100+2*x+3*y+.2*y*y+.1*x*y+.2*Math.sqrt(Math.abs(x))+wave
+    +(20*sin(y*pi)+40*sin(y*pi/3)+160*sin(y*pi/12)+320*sin(y*pi/30))*2/3;
+  const dLon=300+x+2*y+.1*x*x+.1*x*y+.1*Math.sqrt(Math.abs(x))+wave
+    +(20*sin(x*pi)+40*sin(x*pi/3)+150*sin(x*pi/12)+300*sin(x*pi/30))*2/3;
+  const radians=bridge.latitude*pi/180;
+  const eccentricity=.006693421622965943;
+  const magic=1-eccentricity*sin(radians)**2;
+  const earth=6378245;
+  return [
+    bridge.longitude+dLon*180/(earth/Math.sqrt(magic)*Math.cos(radians)*pi),
+    bridge.latitude+dLat*180/(earth*(1-eccentricity)/(magic*Math.sqrt(magic))*pi),
+  ];
+}
+const hasBridgePosition = bridge => Number.isFinite(bridge?.longitude) && Number.isFinite(bridge?.latitude);
+window.bridgeEmbedUrl = bridge => {
+  const located=hasBridgePosition(bridge);
+  const [lng,lat]=located ? bridgePosition(bridge).map(value=>value.toFixed(6)) : [106.72,26.79];
+  const mode=located ? 'place' : 'view';
+  return 'https://www.amap.com/ssr/embed/'+mode+'?'+new URLSearchParams({
+    lng,lat,zoom:located ? 15 : 6,platform:'pc',
+    ...(located ? {name:bridge.name,address:bridge.counties || bridge.area || '桥址参考坐标'} : {}),
+  });
+};
 let amapLoader;
-window.mountBridgeMap = async (host, bridge, points=[]) => {
+window.mountBridgeMap = async (host, bridge, points=[], onSelect) => {
   const config = window.bridgeAmapConfig;
   if (!config?.key || !config.serviceHost) return null;
   if (!amapLoader) {
@@ -43,25 +71,31 @@ window.mountBridgeMap = async (host, bridge, points=[]) => {
   try {
     const AMap=await amapLoader;
     if (!host.isConnected || !host.offsetWidth) return null;
-    const located=Number.isFinite(bridge?.longitude) && Number.isFinite(bridge?.latitude);
+    const located=hasBridgePosition(bridge);
     const map=new AMap.Map(host,{
       viewMode:'2D',scrollWheel:true,resizeEnable:true,
-      center:located ? [bridge.longitude,bridge.latitude] : [106.71,26.6],
-      zoom:located ? 14 : 7,
+      center:located ? bridgePosition(bridge) : [106.72,26.79],
+      zoom:located ? 15 : 6,
     });
-    const sourced=located ? [bridge] : points.filter(point=>Number.isFinite(point.longitude));
-    if(sourced.length) {
-      AMap.convertFrom(sourced.map(point=>[point.longitude,point.latitude]), 'gps', (status,result)=>{
-        if(status!=='complete' || !result.locations || !host.offsetWidth) return;
-        result.locations.forEach((position,index)=>{
-          const label=document.createElement('span');
-          label.className='amap-bridge-label';
-          label.textContent=sourced[index].name;
-          new AMap.Marker({map,position,title:sourced[index].name,label:{content:label.outerHTML,direction:'top'}});
-        });
-        if(located) map.setCenter(result.locations[0]);
-      });
+    const markers=new Map();
+    for(const point of located ? [bridge] : points.filter(hasBridgePosition)) {
+      const pin=document.createElement('span');
+      pin.className='amap-bridge-dot';
+      const label=document.createElement('span');
+      label.className='amap-bridge-label';
+      label.textContent=point.name;
+      pin.append(label);
+      const marker=new AMap.Marker({map,position:bridgePosition(point),title:point.name,content:pin,anchor:'center'});
+      markers.set(point.name,pin);
+      if(onSelect) marker.on('click',()=>onSelect(point));
     }
+    map.highlightBridge=point=>{
+      for(const [name,pin] of markers) pin.classList.toggle('selected',name===point?.name);
+    };
+    map.focusBridge=point=>{
+      if(hasBridgePosition(point)) map.setZoomAndCenter(15,bridgePosition(point));
+    };
+    map.highlightBridge(bridge);
     return map;
   } catch {
     return null;
@@ -79,6 +113,7 @@ window.mountBridgeMap = async (host, bridge, points=[]) => {
     </div>
     <div class="amap-direct" hidden></div>
     <iframe referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    <p class="bridge-location__note" data-location-no-map hidden>这座桥尚未收录可核对坐标，桥梁档案仍可在窗口内查看。</p>
     <dl>
       <div><dt>关联县域</dt><dd data-location-area></dd></div>
       <div><dt>通车年份</dt><dd data-location-year></dd></div>
@@ -111,16 +146,8 @@ window.mountBridgeMap = async (host, bridge, points=[]) => {
 
   window.openBridgeLocation = async (bridge, button) => {
     trigger = button;
-    const url = new URL('https://www.amap.com/ssr/embed/search');
-    const located = Number.isFinite(bridge.longitude) && Number.isFinite(bridge.latitude);
-    url.search = new URLSearchParams({
-      keyword: bridge.name,
-      lng: located ? String(bridge.longitude) : '106.7',
-      lat: located ? String(bridge.latitude) : '26.6',
-      platform: 'pc',
-      src: 'qiaojian-guizhou',
-      ...(located ? {radius:'5000'} : {}),
-    });
+    if(!hasBridgePosition(bridge)) bridge={...bridge,...window.bridgeAmapConfig?.coordinates?.[bridge.name]};
+    const located=hasBridgePosition(bridge);
     dialog.querySelector('h2').textContent = bridge.name;
     dialog.querySelector('[data-location-area]').textContent = bridge.counties || bridge.area || '待核对';
     dialog.querySelector('[data-location-year]').textContent = bridge.year ? bridge.year + ' 年' : '待核对';
@@ -131,13 +158,14 @@ window.mountBridgeMap = async (host, bridge, points=[]) => {
     const opening=++request;
     const hasSdk=Boolean(window.bridgeAmapConfig?.key && window.bridgeAmapConfig?.serviceHost &&
       (located || window.bridgeAmapConfig.coordinates?.[bridge.name]));
-    map.hidden=hasSdk;
+    map.hidden=hasSdk || !located;
+    dialog.querySelector('[data-location-no-map]').hidden=located;
+    dialog.querySelector('.bridge-location__note:last-child').hidden=!located;
     direct.hidden=!hasSdk;
     dialog.showModal();
     placeAppDialog(dialog);
     if(hasSdk) {
-      const known=window.bridgeAmapConfig.coordinates?.[bridge.name];
-      const view=await mountBridgeMap(direct,located ? bridge : {...bridge,...known});
+      const view=await mountBridgeMap(direct,bridge);
       if(opening!==request) {
         view?.destroy();
         return;
@@ -149,6 +177,6 @@ window.mountBridgeMap = async (host, bridge, points=[]) => {
       direct.hidden=true;
       map.hidden=false;
     }
-    map.src=url.href;
+    if(located) map.src=bridgeEmbedUrl(bridge);
   };
 })();

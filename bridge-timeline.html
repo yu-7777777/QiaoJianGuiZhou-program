@@ -67,7 +67,7 @@ button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border
 }
 @media(prefers-reduced-motion:reduce){.pin.new{animation:none}}
 </style>
-<section class="atlas">
+<main><section class="atlas">
   <div class="controls">
     <div class="modes" role="group" aria-label="地图视图">
       <button type="button" id="historyMode" aria-pressed="true">通车时间地图</button>
@@ -111,12 +111,13 @@ button[aria-pressed="true"],button:hover{color:#11282d;background:#93e4d2;border
   「全部桥位」中，空心点的通车年份待核对。
   <a href="https://datav.aliyun.com/portal/school/atlas/area_selector" target="_blank" rel="noopener noreferrer">区划来源</a>
 </p>
-<p class="foot" id="amapFoot" hidden>选择桥梁档案可切换高德搜索地点。若高德要求验证，仍可切回通车时间地图查看本地桥梁资料。</p>
+<p class="foot" id="amapFoot" hidden>高德默认显示贵州全省视野。选择已核对坐标的桥梁可定位桥址。通车时间地图可同时查看全部已收录点位。</p>
+</main>
 <script src="bridge-location.js"></script>
 <script type="application/json" id="timeline-data">__BRIDGE_DATA__</script>
 <script>
 const byId = id => document.getElementById(id);
-const {bridges, prefectures, overview} = JSON.parse(byId('timeline-data').textContent);
+const {bridges, prefectures} = JSON.parse(byId('timeline-data').textContent);
 const positioned = bridges.filter(bridge=>Number.isFinite(bridge.latitude));
 const dated = positioned.filter(bridge=>bridge.year);
 const areaFilter = byId('areaFilter'), allPositions = byId('allPositions');
@@ -245,7 +246,8 @@ function render() {
   link('coords',selection.coordinate_source);
   link('record',selection.record);
   link('engineering',selection.engineeringSource);
-  const embed=selectedOnline ? selection.embed : overview;
+  liveMap?.highlightBridge(selection);
+  const embed=bridgeEmbedUrl(selectedOnline ? selection : null);
   if (online && !byId('amapView').hidden && byId('amapView').src!==embed) byId('amapView').src=embed;
 }
 byId('amap').onclick = event => {
@@ -260,10 +262,8 @@ catalog.onchange = () => {
     if(!inRegion(selection)) areaFilter.value='';
     if(selection.year>Number(years.value)) years.value=selection.year;
     if(pins.has(selection) && !selection.year) setAll(true);
-  } else if (liveMap && Number.isFinite(selection.longitude)) {
-    window.AMap.convertFrom([selection.longitude,selection.latitude],'gps',(status,result)=>{
-      if(status==='complete' && liveMap) liveMap.setZoomAndCenter(14,result.locations[0]);
-    });
+  } else {
+    liveMap?.focusBridge(selection);
   }
   render();
 };
@@ -310,6 +310,7 @@ years.oninput = () => {stop();followYear();};
 async function selectMode(next) {
   stop();
   online=next;
+  selectedOnline=false;
   const seq=++onlineSequence;
   byId('historyMode').setAttribute('aria-pressed',String(!online));
   byId('amapMode').setAttribute('aria-pressed',String(online));
@@ -327,7 +328,10 @@ async function selectMode(next) {
   direct.hidden=!useSdk;
   byId('amapView').hidden=useSdk;
   if(useSdk) {
-    const result=await mountBridgeMap(direct,null,positioned);
+    const result=await mountBridgeMap(direct,null,positioned,bridge=>{
+      selection=bridge;
+      render();
+    });
     if(seq!==onlineSequence) {
       result?.destroy();
       return;

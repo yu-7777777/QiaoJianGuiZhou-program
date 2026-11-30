@@ -17,9 +17,9 @@ Streamlit 在同一页提供顶部导航和首页指标，交互视图继续使�
 
 ## 演示顺序
 
-1. 首页可在同一屏切换花江峡谷全景、地貌剖面、构件近景和传力演示，也可打开实桥照片。通过首页下方按钮进入桥梁图鉴，在同一个 Three.js 查看器中比较另外五座代表桥梁，并播放主跨排行时间轴。旅程模块的「查看桥体构造」打开可点选构件的三维弹窗。
-2. 通道地图使用九市州轮廓按通车年累计显示 18 座桥位。全部桥位还包含 1 座年份待核对的桥，时间地图支持按市州筛选、滚轮缩放。可在同一个地图区域切换高德在线底图。点击时间地图桥点或选择桥梁档案，在本页查看区位、县域、结构和已收录的通行变化。「查看桥址」在当前页面弹出高德小窗，关闭后保留地图状态。
-3. 在「桥通县域」查看通车报道、县域公开观测及 PDF 报告，并在具备完整的处理组及可比县年度面板时查看逐期差分。
+1. 首页可在同一屏切换花江峡谷全景、地貌剖面、构件近景和传力演示，也可打开实桥照片。通过首页下方按钮进入桥梁图鉴，在同一个 Three.js 查看器中比较另外五座代表桥梁，并播放主跨排行时间轴。旅程模块的「查看桥体构造」打开可点选构件的三维弹窗。四类桥型提供独立的可旋转和缩放的模型，代表桥梁弹窗可展开实拍照片。
+2. 通道地图使用九市州轮廓按通车年累计显示 21 座桥位。全部桥位还包含 2 座年份待核对的桥，时间地图支持按市州筛选、滚轮缩放。可在同一个地图区域切换高德在线底图。点击时间地图桥点或选择桥梁档案，在本页查看区位、县域、结构和已收录的通行变化。「查看桥址」在当前页面弹出高德小窗，关闭后保留地图状态。
+3. 在「桥通县域」查看车程前后对比、贞丰县四维雷达、同指标年度趋势、同年跨县比较及 PDF 报告，并在具备完整的处理组及可比县年度面板时查看逐期差分。
 4. 在数据来源与发现查看统计口径及 Blender、SketchUp、Revit、Unity 的接入路径。离线问答收录 24 个问题。
 
 ## 县域面板
@@ -36,7 +36,7 @@ Streamlit 在同一页提供顶部导航和首页指标，交互视图继续使�
 - `county_report.py` 生成中文 PDF 报告。Streamlit Cloud 通过 `packages.txt` 安装嵌入用字体。
 - `huajiang.glb` 是 Blender 生成的疏密比例与构件示意。页面内嵌相同模型以支持直接离线打开。
 - 首页实拍为 Glabb 的 [Huajiang Canyon Bridge2](https://commons.wikimedia.org/wiki/File:Huajiang_Canyon_Bridge2.JPG)，按 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 授权缩放展示。花江模型外观参考新华社通车图集和中国钢结构协会公开工程资料，剖面为示意，图中高度和主跨采用通车报道口径。其余五座使用程序化结构复原，塔型、缆系和梁体按桥型区分，颜色及地形为示意。
-- 九市州轮廓来自 [DataV.GeoAtlas](https://datav.aliyun.com/portal/school/atlas/area_selector) 的 520000 市州级数据，项目展示用。高德视图直接使用[官方嵌入页](https://developer.amap.com/api/uri-api/guide/embedded-map/search-result)。
+- 九市州轮廓来自 [DataV.GeoAtlas](https://datav.aliyun.com/portal/school/atlas/area_selector) 的 520000 市州级数据，项目展示用。高德采用[全省视野](https://developer.amap.com/api/uri-api/guide/embedded-map/map-view)与[按坐标标注桥址](https://developer.amap.com/api/uri-api/guide/embedded-map/single-location)。
 - Three.js 与 Apache ECharts 的许可随仓库附带。
 
 ## 在线地图和 DeepSeek

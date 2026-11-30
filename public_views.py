@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlparse
 
+import altair as alt
 import pandas as pd
 import requests
 import streamlit as st
@@ -33,7 +34,7 @@ def amap_config_script(points):
     host = str(setting("AMAP_SERVICE_HOST")).strip()
     address = urlparse(host)
     if not key or address.scheme != "https" or not address.hostname or not address.path.endswith("/_AMapService"):
-        return ""
+        key, host = "", ""
     config = {
         "key": key,
         "serviceHost": host,
@@ -50,10 +51,10 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
         "金烽乌江大桥": "up", "乌江江界河大桥": "left", "平塘特大桥": "right",
         "六枝特大桥": "up", "牂牁江特大桥": "left", "阿志河大桥": "down",
         "乌蒙山特大桥": "up", "白水河特大桥": "up", "峰林特大桥": "left",
+        "沪昆高铁北盘江特大桥": "left", "古金赤水河大桥": "right",
+        "赫章特大桥": "up", "马岭河大桥": "left",
 
     }
-    center = {"lng": "106.7", "lat": "26.6", "platform": "pc", "src": "qiaojian-guizhou"}
-    embed_endpoint = "https://www.amap.com/ssr/embed/search"
     entries = []
     for record in catalog:
         name = record["name"]
@@ -72,7 +73,6 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
             "record": connection.get("source", ""),
             "travel": (f"{comparison['journey']} · 约 {comparison['before_minutes']} → "
                        f"{comparison['after_minutes']} 分钟（通车报道口径）") if comparison else "",
-            "embed": provider_link(embed_endpoint, keyword=name, **center),
         }
         if point:
             entry.update(
@@ -88,8 +88,6 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
     payload = json.dumps({
         "bridges": entries,
         "prefectures": json.loads((DATA / "guizhou_prefectures.json").read_text(encoding="utf-8")),
-        "overview": provider_link(embed_endpoint, keyword="大桥", city="520000",
-                                  geoobj="103.55|24.55|109.65|29.25", **center),
     }, ensure_ascii=False).replace("<", r"\u003c")
     root = DATA.parent
     style = (root / "bridge-location.css").read_text(encoding="utf-8")
@@ -97,8 +95,10 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
     template = template.replace('<link rel="stylesheet" href="bridge-location.css">', f"<style>{style}</style>")
     template = template.replace('<script src="bridge-location.js"></script>',
                                 amap_config_script(points) + f"<script>{script}</script>")
+    layout = (root / "page-layout.js").read_text(encoding="utf-8")
+    template = template.replace("</html>", f"<style>html{{overflow:clip}}</style><script>{layout}</script></html>")
     with st.container(key="channel_map"):
-        html(template.replace("__BRIDGE_DATA__", payload), height=557, scrolling=True, tab_index=0)
+        html(template.replace("__BRIDGE_DATA__", payload), height=557, scrolling=False, tab_index=0)
 
 
 def bridge_map():
@@ -151,15 +151,85 @@ def bridge_map():
 
 
 def travel_comparison(record):
-    with st.container(border=True, height="stretch"):
+    with st.container(border=True, height="stretch", key="county_travel"):
         st.subheader("通车前后 · 通达性")
         before, after = (int(record[field]) for field in ("before_minutes", "after_minutes"))
         old, new, saving = st.columns(3)
         old.metric("通车前", f"约 {before} 分钟")
         new.metric("通车后", f"约 {after} 分钟")
         saving.metric("单程用时变化", f"少约 {before-after} 分钟")
+        times = pd.DataFrame({"阶段": ["通车前", "通车后"], "分钟": [before, after]})
+        bars = alt.Chart(times).encode(
+            x=alt.X("分钟:Q", title="单程用时（分钟）",
+                    scale=alt.Scale(domain=[0, max(before, after) * 1.15]), axis=alt.Axis(tickMinStep=1)),
+            y=alt.Y("阶段:N", sort=["通车前", "通车后"], title=None),
+        )
+        st.altair_chart((bars.mark_bar(cornerRadiusEnd=5).encode(
+            color=alt.Color("阶段:N", scale=alt.Scale(
+                domain=["通车前", "通车后"], range=["#6792a6", "#8cebd5"]), legend=None),
+            tooltip=["阶段:N", "分钟:Q"],
+        ) + bars.mark_text(align="left", dx=5, color="#e1f4ef").encode(text="分钟:Q")
+        ).properties(height=104).configure_view(stroke=None))
         st.caption(f"{record['journey']}。数值采用同一报道的口径。")
         st.link_button(record["source_name"], record["url"])
+
+
+def county_radar(frame):
+    indicators = {
+        "接待游客": ("游客接待", 0, 1),
+        "旅游总收入": ("旅游收入", 1, 0),
+        "城镇常住居民人均可支配收入": ("城镇居民收入", 0, -1),
+        "农村常住居民人均可支配收入": ("农村居民收入", -1, 0),
+    }
+    records = frame.loc[
+        (frame["county"] == "贞丰县") & frame["year"].isin([2024, 2025]) &
+        frame["indicator"].isin(indicators)
+    ].set_index(["indicator", "year"])
+    if len(records) != 8:
+        return
+    ring, labels, readings, table = [], [], [], []
+    for order, (indicator, (label, x, y)) in enumerate(indicators.items()):
+        baseline, recent = (records.loc[(indicator, year)] for year in (2024, 2025))
+        if baseline["unit"] != recent["unit"] or baseline["value"] <= 0 or recent["value"] < 0:
+            return
+        index = 100 * recent["value"] / baseline["value"]
+        table.append({"指标": label, "2024 年": baseline["value"], "2025 年": recent["value"],
+                      "单位": recent["unit"], "变化": f"{index - 100:+.1f}%"})
+        for year, row, value in [(2024, baseline, 100), (2025, recent, index)]:
+            readings.append({"年份": str(year), "轴": label, "原值": row["value"], "单位": row["unit"],
+                             "指数": value, "x": x * value, "y": y * value, "order": order})
+        labels.append({"轴": label, "x": x * 128, "y": y * 128, "x0": 0, "y0": 0,
+                       "x1": x * 120, "y1": y * 120})
+        for level in [30, 60, 90, 120]:
+            ring.append({"level": level, "x": x * level, "y": y * level, "order": order})
+    def polar(data):
+        return alt.Chart(pd.DataFrame(data)).encode(
+            x=alt.X("x:Q", axis=None, scale=alt.Scale(domain=[-205, 205])),
+            y=alt.Y("y:Q", axis=None, scale=alt.Scale(domain=[-145, 145])),
+        )
+    order = alt.Order("order:Q")
+    grid = polar(ring).mark_line(interpolate="linear-closed", color="#40636c", strokeWidth=1).encode(
+        detail="level:N", order=order)
+    axes = alt.Chart(pd.DataFrame(labels)).mark_rule(color="#40636c").encode(
+        x=alt.X("x0:Q", axis=None), y=alt.Y("y0:Q", axis=None), x2="x1:Q", y2="y1:Q")
+    titles = polar(labels).mark_text(color="#d0e8e4", fontSize=12).encode(text="轴:N")
+    values = polar(readings).encode(color=alt.Color("年份:N", scale=alt.Scale(
+        domain=["2024", "2025"], range=["#e6b47f", "#8cebd5"]), legend=alt.Legend(orient="bottom")))
+    outline = values.mark_line(interpolate="linear-closed", strokeWidth=2).encode(order=order)
+    points = values.mark_point(filled=True, size=65).encode(tooltip=[
+        "轴:N", "年份:N", alt.Tooltip("原值:Q", format=",.2f"), "单位:N", alt.Tooltip("指数:Q", format=".1f")])
+    with st.container(border=True, key="county_radar"):
+        st.subheader("贞丰县 · 内需四维雷达")
+        st.caption("每项以 2024 年为 100。2025 年为花江峡谷大桥通车当年，表中是县域年度变化。")
+        plot, detail = st.columns([1, 1])
+        with plot:
+            st.altair_chart((grid + axes + titles + outline + points).properties(
+                width=410, height=290).configure_view(stroke=None), width="stretch")
+        with detail:
+            st.dataframe(table, hide_index=True)
+            for year in (2024, 2025):
+                source = records.loc[("接待游客", year)]
+                st.link_button(f"{year} 年贞丰县统计公报（转载）", source["url"])
 
 
 def county_comparison(observations, opening):
@@ -219,6 +289,8 @@ def county_evidence():
             if st.checkbox("使用自定义通车年"):
                 opening = st.number_input("通车年", 1900, 2199, 2025, step=1)
 
+    if source == system and (bridge == "花江峡谷大桥" or not case):
+        county_radar(frame)
     focus = frame[frame["county"].isin(related)] if case else frame
     if focus.empty:
         return
@@ -227,7 +299,9 @@ def county_evidence():
     key = f"county_{source}_{bridge}"
     indicators = st.columns(2)
     with indicators[0]:
-        indicator = st.selectbox("统计指标", sorted(focus["indicator"].unique()), key=f"{key}_indicator")
+        available = sorted(focus["indicator"].unique())
+        default_indicator = available.index("接待游客") if bridge == "花江峡谷大桥" and "接待游客" in available else 0
+        indicator = st.selectbox("统计指标", available, index=default_indicator, key=f"{key}_indicator")
     with indicators[1]:
         options = sorted(focus.loc[focus["indicator"] == indicator, "unit"].unique())
         unit = st.selectbox("单位", options, key=f"{key}_{indicator}_unit") if len(options)>1 else options[0]
@@ -245,9 +319,23 @@ def county_evidence():
         first, last = st.select_slider("观测年份", years, value=(years[0], years[-1]), key=f"{key}_{selection}_years")
         current = current[current["year"].between(first, last)]
     st.caption(f"{indicator} · {unit} · {len(current)} 条实际观测")
-    with st.container(border=True):
-        if current["year"].nunique() > 1:
-            st.line_chart(current, x="year", y="value", color="county", x_label="年份", y_label=unit)
+    with st.container(border=True, key="county_charts"):
+        common_years = sorted(current.groupby("year")["county"].nunique().loc[lambda counts: counts > 1].index)
+        cross_section = common_years and st.radio(
+            "观察方式", ["年度趋势", "同年横向对比"], horizontal=True, key=f"{key}_chart"
+        ) == "同年横向对比"
+        if cross_section:
+            year = st.selectbox("比较年份", common_years, index=len(common_years) - 1, key=f"{key}_cross_year")
+            st.bar_chart(current[current["year"] == year], x="county", y="value", color="county", y_label=unit)
+        elif current["year"].nunique() > 1:
+            trend = alt.Chart(current).mark_line(point=True).encode(
+                x=alt.X("year:Q", title="年份", axis=alt.Axis(format="d", tickMinStep=1),
+                        scale=alt.Scale(zero=False)),
+                y=alt.Y("value:Q", title=unit, scale=alt.Scale(zero=False)),
+                color=alt.Color("county:N", title="县域"),
+                tooltip=[alt.Tooltip("county:N", title="县域"), alt.Tooltip("year:O", title="年份"),
+                         alt.Tooltip("value:Q", title=unit, format=",.2f")])
+            st.altair_chart(trend.properties(height=300))
         else:
             st.bar_chart(current, x="county", y="value", color="county", y_label=unit)
         county_comparison(current, opening)

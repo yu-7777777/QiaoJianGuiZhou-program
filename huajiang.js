@@ -443,11 +443,17 @@
   window.heroReady=true;
   window.syncHero();
 
+  let inViewport=false;
+  new IntersectionObserver(([entry])=>{
+    inViewport=entry.isIntersecting;
+    if(inViewport) dirty=true;
+  }).observe(canvas);
+
   function draw(time) {
     requestAnimationFrame(draw);
     const step=lastTime===undefined ? 0 : Math.min(.05,(time-lastTime)/1000);
     lastTime=time;
-    if ((page!==0 && page!==3) || document.hidden || !canvas.clientHeight) return;
+    if (!inViewport || (page!==0 && page!==3) || document.hidden || !canvas.clientHeight) return;
     const w=canvas.clientWidth, h=canvas.clientHeight;
     if (w!==width || h!==height) {
       width=w;height=h;

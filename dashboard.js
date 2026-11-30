@@ -54,8 +54,9 @@
   const examples=$('typeExamples');
   const exampleButton=$('typeExample');
   let activeType;
-  function showType(index) {
+  function showType(index, render = true) {
     activeType=types[index];
+    if(render) showTypeModel(index);
     $('typeText').querySelector('[data-type-parts]').textContent=activeType.parts;
     $('typeText').querySelector('[data-type-building]').textContent=activeType.construction;
     $('typeText').querySelector('[data-type-site]').textContent=activeType.terrain;
@@ -78,6 +79,35 @@
       card.querySelector('strong').textContent=area+' · 主跨 '+span.toLocaleString('zh-CN')+' 米';
       card.querySelector('p').textContent=details;
       card.querySelector('a').href=source;
+      const photo=window.bridgePhotos[name];
+      if(photo) {
+        const [file,reference,author,license]=photo;
+        const details=document.createElement('details');
+        details.className='example-photo';
+        details.innerHTML='<summary>查看实桥照片</summary><figure><img loading="lazy"><figcaption><a target="_blank" rel="noopener noreferrer"></a></figcaption></figure>';
+        const image=details.querySelector('img');
+        image.alt=name+'实桥照片';
+        details.addEventListener('toggle',()=>{
+          if(details.open && !image.getAttribute('src')) {
+            const bundled=document.querySelector('img[alt*="花江峡谷大桥"]');
+            image.src=file==='huajiang-reference.jpg' && bundled ? bundled.src : file;
+          }
+        });
+        const credit=details.querySelector('a');
+        credit.href=reference;
+        credit.textContent=author+' · Wikimedia Commons（缩放）';
+        const terms=document.createElement('a');
+        terms.target='_blank';
+        terms.rel='noopener noreferrer';
+        terms.href='https://creativecommons.org/licenses/by-sa/3.0/';
+        terms.textContent=license;
+        credit.after(' · ',terms);
+        image.addEventListener('error',()=>{
+          image.hidden=true;
+          credit.textContent='照片暂未加载 · '+credit.textContent;
+        },{once:true});
+        card.append(details);
+      }
       return card;
     }));
     examples.showModal();
@@ -85,7 +115,13 @@
   };
   examples.addEventListener('close',()=>exampleButton.focus({preventScroll:true}));
   buttons('typeButtons',types.map(type=>type.name),showType);
-  showType(0);
+  const typeDisplay = new IntersectionObserver(entries=>{
+    if (!entries.some(entry=>entry.isIntersecting)) return;
+    showType([...$('typeButtons').children].findIndex(button=>button.getAttribute('aria-pressed')==='true'));
+    typeDisplay.disconnect();
+  });
+  showType(0, false);
+  typeDisplay.observe($('typeModel'));
 
   const directions = [
     ['西向 · 滇黔通道',8,63], ['西北向 · 贵黔通道',25,13], ['东北向 · 贵瓮通道',83,10],

@@ -50,3 +50,14 @@
 .structure-notes label {margin:0 0 5px}
 .structure-notes select {border-radius:6px;padding:4px 10px}
 .structure-notes p {font-size:.9rem;color:#c0ded6}
+
+.amap-bridge-dot {
+  display:block;position:relative;width:10px;height:10px;box-sizing:border-box;
+  border-radius:100%;background:#127a70;border:2px solid #fff;box-shadow:0 0 0 1px #1a4f4c;
+}
+.amap-bridge-dot.selected {background:#ffd18c;box-shadow:0 0 0 3px #a55a2b66;z-index:1}
+.amap-bridge-dot .amap-bridge-label {
+  display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap;
+}
+.amap-bridge-dot.selected .amap-bridge-label,.amap-bridge-dot:hover .amap-bridge-label {display:block}
+.amap-bridge-dot .amap-bridge-label {padding:2px 6px;border-radius:4px;background:#eef9f5;box-shadow:0 1px 4px #0004}

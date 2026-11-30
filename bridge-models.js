@@ -8,12 +8,18 @@
     {type:'stay', towers:[-60,0,60], heights:[34,42,34], bases:[-35,-56,-35], end:106, color:0x849cb0, truss:false},
   ];
 
-  window.makeAtlasBridge = index => {
-    const {type,towers,heights,bases,end,color,truss}=models[index];
+  const typeModels = [
+    {...models[4], color:0x5a8998},
+    {...models[1], color:0x537e91},
+    {type:'arch', towers:[], end:103, color:0x748b9b, truss:false},
+    {type:'beam', towers:[], end:103, color:0x748b9b, truss:false},
+  ];
+  window.makeAtlasBridge = (index, typeIndex) => {
+    const {type,towers,heights,bases,end,color,truss}=typeModels[typeIndex] ?? models[index];
     const group = new THREE.Group();
     const batches = new Map();
     const baseColor = {Tower:0xc5c9bc,MainCable:0xc3ccce,Hangers:0xaab9be,Truss:color,
-      Road:0x4b5358,Rail:0xbbc6c6,Markings:0xede4c1,Anchorage:0xabb2a7};
+      Road:0x4b5358,Rail:0xbbc6c6,Markings:0xede4c1,Anchorage:0xabb2a7,Arch:0x59a7a3,Columns:0x9cb3bd};
     const shapes = {
       box:new THREE.BoxGeometry(1,1,1),
       round:new THREE.CylinderGeometry(1,1,1,7),
@@ -90,7 +96,7 @@
           }
         }
       });
-    } else {
+    } else if(type==='suspension') {
       const half=towers[1];
       function cable(x) {
         if(Math.abs(x)<=half) return 4+(heights[0]-4)*(x/half)**2;
@@ -107,6 +113,30 @@
       }
     }
 
+    if(type==='arch') {
+      const archHeight=x=>-5-40*(x/85)**2;
+      for(const side of [-1,1]) {
+        const z=side*4.6;
+        for(let x=-85;x<85;x+=5) {
+          rod('Arch',[x,archHeight(x),z],[x+5,archHeight(x+5),z],1.25);
+        }
+        for(let x=-80;x<=80;x+=10) {
+          rod('Columns',[x,archHeight(x),z],[x,-1,z],.64);
+          if(side===1) rod('Arch',[x,archHeight(x),-z],[x,archHeight(x),z],.42);
+        }
+      }
+      for(const sign of [-1,1]) box('Anchorage',sign*85,-46,0,13,5,16);
+    }
+    if(type==='beam') {
+      for(const x of [-67,-24,24,67]) {
+        const depth=62-Math.abs(x)*.45;
+        box('Tower',x,-depth/2,0,3.7,depth,5.9);
+        box('Tower',x,-3.7,0,5.8,2.4,7);
+        box('Anchorage',x,-depth,0,9,2.7,10);
+      }
+      for(const sign of [-1,1]) box('Anchorage',sign*(end-1),-4,0,6,7,11);
+    }
+
     const materials = {};
     const pickable = [];
     for(const {name,shape,matrices} of batches.values()) {
@@ -117,6 +147,7 @@
       group.add(mesh);
       pickable.push(mesh);
     }
+    for(const mesh of pickable) mesh.computeBoundingSphere();
     return {group,materials,pickable,type};
   };
 })();
