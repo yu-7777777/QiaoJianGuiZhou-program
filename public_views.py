@@ -44,7 +44,7 @@ def amap_config_script(points):
     return "<script>window.bridgeAmapConfig=" + json.dumps(config).replace("<", r"\u003c") + ";</script>"
 
 
-def bridge_timeline(catalog, points, connections, engineering, comparisons):
+def bridge_timeline(catalog, points, connections, engineering, comparisons, home=False):
     label_sides = {
         "北盘江第一桥": "right", "花江峡谷大桥": "left", "关兴公路北盘江大桥": "down",
         "六广河大桥": "down", "息黔高速六广河特大桥": "left",
@@ -97,8 +97,19 @@ def bridge_timeline(catalog, points, connections, engineering, comparisons):
                                 amap_config_script(points) + f"<script>{script}</script>")
     layout = (root / "page-layout.js").read_text(encoding="utf-8")
     template = template.replace("</html>", f"<style>html{{overflow:clip}}</style><script>{layout}</script></html>")
+    if home:
+        template = template.replace("</html>", """<style>
+        html,body,main,.atlas{height:100%;margin:0}
+        .atlas{display:flex;flex-direction:column}
+        .map-layout{flex:1;min-height:0;position:relative;display:block}
+        #map,#amapDirect,#amapView,.amap-embed{height:100%;width:100%}
+        .details{position:absolute;right:12px;bottom:12px;z-index:5;width:min(270px,42%);max-height:55%;overflow:auto;border:1px solid #43626a;border-radius:12px;background:#142a32ed}
+        .controls{flex-shrink:0}
+        .foot{display:none}
+        @media(max-width:730px){.details{width:min(230px,65%);max-height:40%;padding:8px}}
+        </style><script>setAll(true);render();selectMode(true);</script></html>""")
     with st.container(key="channel_map"):
-        html(template.replace("__BRIDGE_DATA__", payload), height=557, scrolling=False, tab_index=0)
+        html(template.replace("__BRIDGE_DATA__", payload), height=680 if home else 557, scrolling=False, tab_index=0)
 
 
 def bridge_map():
