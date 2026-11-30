@@ -654,23 +654,29 @@ def evidence_library():
         years=sorted(coverage["year"].unique())
         counties=sorted(coverage["county"].unique())
         maximum=max(coverage["指标数"])
+        left=105+18*(len(counties)-1)
         shapes=[]
         for row in coverage.sort_values(["county","year"]).to_dict("records"):
             yi=years.index(row["year"])
             ci=counties.index(row["county"])
-            x=130+yi*65-ci*18
-            y=113+ci*28
+            x=left+yi*82-ci*18
+            y=110+ci*38
             h=68*row["指标数"]/maximum
             shapes.append(f'<g><title>{escape(row["county"])} · {row["year"]} · {row["指标数"]} 项</title>'
                 f'<path d="M{x} {y}v-{h}h29v{h}z" fill="#38776f"/>'
                 f'<path d="M{x+29} {y}l10 -6v-{h}l-10 6z" fill="#265953"/>'
                 f'<path d="M{x} {y-h}l10 -6h29l-10 6z" fill="#9ed2c5"/>'
-                f'<text x="{x+18}" y="{y-h-10}" font-size="14">{row["指标数"]}</text></g>')
+                f'<text x="{x+18}" y="{y-h-10}" font-size="18" font-weight="650">{row["指标数"]}</text></g>')
         for i,county in enumerate(counties):
-            shapes.append(f'<text x="{98-i*18}" y="{118+i*28}" font-size="13">{escape(county)}</text>')
+            shapes.append(f'<text x="{left-12-i*18}" y="{116+i*38}" text-anchor="end" font-size="18">{escape(county)}</text>')
         for i,year in enumerate(years):
-            shapes.append(f'<text x="{146+i*65-(len(counties)-1)*18}" y="{145+(len(counties)-1)*28}" font-size="14">{year}</text>')
-        chart_image("".join(shapes),200+65*len(years),165+28*len(counties),"各县历年收录指标数立体图")
+            shapes.append(f'<text x="{left+18+i*82-(len(counties)-1)*18}" y="{146+(len(counties)-1)*38}" font-size="18" font-weight="650">{year}</text>')
+        width=left+82*len(years)
+        height=162+38*(len(counties)-1)
+        svg=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" font-family="sans-serif" text-anchor="middle" fill="#123138">{"".join(shapes)}</svg>'
+        image=b64encode(svg.encode()).decode()
+        st.html(f'<div class="density-viewport" tabindex="0" aria-label="年度观测密度图，可横向滚动">'
+                f'<img src="data:image/svg+xml;base64,{image}" alt="各县历年收录指标数，柱顶标注种数"></div>')
         st.caption("柱高代表收录指标种数，柱顶标出原值。各县沿纵深排列。")
     official_statistics_view()
     root = DATA.parent
