@@ -605,11 +605,18 @@ def county_evidence():
                 x=alt.X("year:O",title="观测年份",scale=alt.Scale(domain=list(range(int(timeline.year.min()),int(timeline.year.max())+1))),axis=alt.Axis(labelAngle=0)),
                 y=alt.Y("value:Q",title=unit,scale=alt.Scale(zero=False)),
                 tooltip=["county:N","year:O",alt.Tooltip("value:Q",title=unit,format=",.2f")])
-            series=(base.mark_line(color="#247368",strokeWidth=3).encode(detail="segment:N")+
-                    base.mark_point(filled=True,size=120,color="#17665b")+
-                    base.mark_text(dy=-13,fontSize=16,color="#143e3c").encode(text=alt.Text("value:Q",format=",.2f")))
-            render_chart(series.properties(height=115,width="container").facet(row=alt.Row("county:N",title=None,
-                header=alt.Header(labelAngle=0,labelFontSize=16,labelColor="#173e43"))))
+            lower,upper=timeline["value"].min(),timeline["value"].max()
+            pad=max((upper-lower)*.15,abs(upper)*.025,.01)
+            for county,observations in timeline.groupby("county",sort=False):
+                st.markdown(f"**{county}**")
+                county_chart=alt.Chart(observations).encode(
+                    x=base.encoding.x,
+                    y=alt.Y("value:Q",title=unit,scale=alt.Scale(domain=[lower-pad,upper+pad])),
+                    tooltip=base.encoding.tooltip)
+                series=(county_chart.mark_line(color="#247368",strokeWidth=3).encode(detail="segment:N")+
+                        county_chart.mark_point(filled=True,size=120,color="#17665b")+
+                        county_chart.mark_text(dy=-12,fontSize=16,color="#143e3c").encode(text=alt.Text("value:Q",format=",.2f")))
+                render_chart(series.properties(height=130))
             st.caption("各县共用纵轴刻度；圆点代表实际观测，仅连接相邻年份。单个圆点表示只有一年数据。")
         else:
             county_bar_chart(current, unit, height=235)
@@ -643,10 +650,17 @@ def evidence_library():
     st.caption("每格是该县该年有公开记录的指标种数。空白格表示当前资料库暂无记录。")
     st.subheader("哪些资料支撑这些观测？")
     sources=frame.groupby("publication",as_index=False).size().rename(columns={"size":"观测条数"})
-    evidence=alt.Chart(sources).mark_bar(color="#408878").encode(
-        y=alt.Y("publication:N",sort="-x",title=None,axis=alt.Axis(labelLimit=280)),
-        x=alt.X("观测条数:Q",axis=alt.Axis(tickMinStep=1)),tooltip=["publication:N","观测条数:Q"])
-    render_chart(evidence.properties(height=max(150,32*len(sources))))
+    st.caption(f"{len(sources)} 份资料，共支撑 {len(frame)} 条观测。每个方块代表一份资料，按其支撑的观测条数分组。")
+    groups=[]
+    for n,items in sources.groupby("观测条数",sort=True):
+        marks="".join(f'<i title="{escape(str(title),quote=True)}"></i>' for title in items["publication"])
+        groups.append(f'<section><b>{int(n)} 条观测</b><div>{marks}</div><small>{len(items)} 份资料</small></section>')
+    st.html('<div class="source-distribution">'+"".join(groups)+'</div>')
+    title=st.selectbox("查阅资料及对应观测",sources.sort_values("观测条数",ascending=False)["publication"].tolist())
+    rows=frame[frame["publication"]==title]
+    st.dataframe(rows[["county","year","indicator","value","unit","url"]].rename(columns={
+        "county":"县域","year":"年份","indicator":"指标","value":"观测值","unit":"单位","url":"原文"}),
+        hide_index=True,column_config={"原文":st.column_config.LinkColumn("原文",display_text="查看出处")})
     st.subheader("名录中哪些桥有可核对的主跨？")
     spans=pd.DataFrame(read_rows("bridge_details.csv"))
     spans["span_m"]=pd.to_numeric(spans["span_m"],errors="coerce")
