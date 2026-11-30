@@ -7,7 +7,7 @@ import re
 import streamlit as st
 from streamlit.components.v1 import html
 
-from bridge_public_views import ai_view, amap_config_script, bridge_map, bridge_timeline, county_evidence, evidence_library, read_rows, open_bridge_view
+
 
 TITLE = "桥见贵州——从山地通达性到县域内需"
 ECONOMY = "桥通县域"
@@ -112,7 +112,6 @@ st.set_page_config(page_title=TITLE, layout="wide", initial_sidebar_state="expan
  
 # Independent welcome screen; internal navigation is rendered only after entry.
 if not st.session_state.get("entered_system", False):
-    background = b64encode((ROOT / "huajiang-reference.jpg").read_bytes()).decode("ascii")
     wordmark = b64encode((ROOT / "static" / "bridge-wordmark.svg").read_bytes()).decode("ascii")
     st.html("""
     <style>
@@ -121,7 +120,7 @@ if not st.session_state.get("entered_system", False):
     .stApp:has(.qiao-welcome) [data-testid="stMainBlockContainer"]{max-width:none;padding:6px;width:100%}
     .st-key-cover{box-sizing:border-box;min-height:calc(100svh - 12px);border-radius:6px;
       padding:clamp(52px,12vh,120px) 6.8vw 60px;
-      background:linear-gradient(90deg,#09292fed 0%,#102e36bd 36%,#102d3638 74%),url(data:image/jpeg;base64,__BACKGROUND__) center 30%/cover}
+      background:linear-gradient(90deg,#09292fed 0%,#102e36bd 36%,#102d3638 74%),url("app/static/backdrops/huajiang-reference.jpg") center 30%/cover}
     .qiao-welcome{color:#fff}.qiao-welcome small{font:600 clamp(14px,1.5vw,19px)/1.6 "Songti SC",SimSun,serif;letter-spacing:.16em}
     .qiao-welcome{display:grid;align-content:space-between;min-height:55svh}
     .qiao-welcome h1{margin:0;padding:0;line-height:1}
@@ -135,7 +134,7 @@ if not st.session_state.get("entered_system", False):
     .st-key-cover_actions .st-key-enter_county button{color:white;background:#153a40;border-color:#b3d2cc}
     .st-key-cover_actions .st-key-enter_county button p:before{content:"关岭 ━ 贞丰";display:block;color:#ffda94;font:600 13px/1.4 sans-serif;letter-spacing:.12em}
     .st-key-cover_actions button:hover{box-shadow:0 0 0 2px #ffda94}
-    </style>""".replace("__BACKGROUND__", background))
+    </style>""")
     def enter_system(section):
         st.session_state.entered_system = True
         st.session_state.section = section
@@ -148,6 +147,8 @@ if not st.session_state.get("entered_system", False):
             st.button("探索六座大桥", on_click=enter_system, args=("桥梁图鉴",), key="enter_system")
             st.button("打开桥通县域", on_click=enter_system, args=(ECONOMY,), key="enter_county")
     st.stop()
+
+from bridge_public_views import ai_view, amap_config_script, bridge_map, bridge_timeline, county_evidence, evidence_library, read_rows, open_bridge_view
 
 st.html("""
 <style>
@@ -275,11 +276,10 @@ with st.sidebar:
     section = st.radio("系统导航", list(PAGES), key="section", label_visibility="collapsed")
 st.html('<span class="module-screen" aria-hidden="true"></span>')
 module_assets = {"首页总览":"qiao-mountain-city.png","桥梁图鉴":"qiao-bridge-design.png","通道地图":"qiao-transport-map.png",ECONOMY:"qiao-rural-bridge.png","桥梁问答":"qiao-ai-technology.png",EVIDENCE:"qiao-data-analysis.png"}
-module_image = ROOT / "static" / module_assets[section]
-module_background = b64encode(module_image.read_bytes()).decode("ascii") if module_image.is_file() else ""
+module_background = "app/static/backdrops/" + Path(module_assets[section]).stem + ".jpg"
 st.html("""
 <style>
-.stApp:has(.module-screen) [data-testid="stMain"]{background: linear-gradient(180deg,rgba(15,65,100,.25),rgba(215,242,255,.20)),url("data:image/png;base64,__MODULE_IMAGE__") center center/cover fixed,#d9eff9!important;color:#103e60}
+.stApp:has(.module-screen) [data-testid="stMain"]{background: linear-gradient(180deg,rgba(15,65,100,.25),rgba(215,242,255,.20)),url("__MODULE_IMAGE__") center center/cover fixed,#d9eff9!important;color:#103e60}
 .stApp:has(.module-screen) [data-testid="stMainBlockContainer"]{padding:1.8rem 1.6rem 1rem}
 .stApp:has(.module-screen) [data-testid="stSidebar"]{background:linear-gradient(155deg,#154e73,#277ca4 65%,#164f76)!important;border-right:1px solid #a0eaff}
 .stApp:has(.module-screen) [data-testid="stSidebar"] h1{font-family:SimSun,serif;color:#fff4d8;font-size:2.5rem}
@@ -304,7 +304,7 @@ st.html("""
 .qiao-path span{flex:1;min-width:110px;text-align:center;padding:14px 8px;background:linear-gradient(120deg,#e9fbff,#9edff5);border:1px solid white;border-radius:8px;font-weight:800;color:#073b60}
 .qiao-path b{color:#159bc3;font-size:1.5rem}
 
-.stApp:has(.module-screen) [data-testid="stMain"] [data-testid="stMainBlockContainer"]{background:rgba(248,252,251,.94);max-width:1550px;margin:1.2rem auto;padding:clamp(1rem,2.5vw,2.5rem);border-radius:16px}
+.stApp:has(.module-screen) [data-testid="stMain"] [data-testid="stMainBlockContainer"]{background:rgba(244,250,248,.84);width:calc(100% - clamp(16px,4vw,80px));max-width:1800px;margin:clamp(8px,1.5vw,24px) auto;padding:clamp(1rem,2.5vw,2.5rem);border-radius:16px}
 .stApp:has(.module-screen) [data-testid="stMain"] :is(p,label,summary,textarea,input,.stCaptionContainer p){font-size:clamp(17px,1.1vw,20px)!important;line-height:1.55;color:#183945!important}
 .stApp:has(.module-screen) [data-testid="stMain"] :is(textarea,input)::placeholder{color:#455e69!important;opacity:1}
 .stApp:has(.module-screen) [data-testid="stMain"] .study-findings :is(p,h2,h3,h4,small,span){color:#edf7f7!important}
@@ -312,6 +312,12 @@ st.html("""
 .stApp:has(.module-screen) [data-testid="stSidebar"] p{color:#fff!important}
 .time-track{height:22px;border-radius:3px;background:repeating-linear-gradient(90deg,#3c6c72 0 calc(8.333% - 2px),#e3eeeb calc(8.333% - 2px) 8.333%);margin:.75rem 0}.time-track i{display:block;height:100%;background:#ba591c}
 .change-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}.change-cards article{background:#eef6f1;border-top:3px solid #40786d;padding:18px;color:#163f3c}.change-cards strong{display:block;font:700 32px Georgia}.change-cards svg{display:block;width:100%;height:90px}.change-cards span{font-size:16px}.journey-ledger{padding:18px;background:#f2f7f4;color:#153d43}
+
+.stApp:has(.module-screen) [data-testid="stMain"] :is([data-testid="stCaptionContainer"],.stCaptionContainer,.section-lead){opacity:1;color:#243f4b!important}
+.stApp:has(.module-screen) [data-testid="stMain"] :is(.stCaptionContainer,[data-testid="stCaptionContainer"]) p{color:#243f4b!important;opacity:1}
+.stApp:has(.module-screen) [data-testid="stMain"] :is(.stMarkdown a,.stCaptionContainer a,.section-lead a){color:#07526a!important;text-decoration:underline;text-underline-offset:.17em}
+.stApp:has(.module-screen) [data-testid="stMain"] .study-findings a{color:#abf2e4!important}
+.stApp:has(.module-screen) [data-testid="stMain"] :is([data-testid="stForm"],[data-testid="stExpander"]){background:rgba(249,253,252,.94);border-radius:12px}
 </style>
 """.replace("__MODULE_IMAGE__", module_background))
 
