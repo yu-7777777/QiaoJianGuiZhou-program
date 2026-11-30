@@ -13,7 +13,7 @@ from streamlit.components.v1 import html
 
 from county_report import make_report
 from county_workspace import analysis_export, imported_observations, parse_observations
-from integrations import DISTRICTS, ask_deepseek, provider_link, search_bridges, search_public_sources, setting
+from integrations import DISTRICTS, ask_qwen, provider_link, search_bridges, search_public_sources, setting
 
 DATA = Path(__file__).resolve().parent / "data"
 
@@ -429,15 +429,15 @@ def evidence_library():
 
 
 def ai_view():
-    st.subheader("DeepSeek 资料问答")
-    st.caption("提交的问题与公开资料会发送给 DeepSeek。县域上传文件仅用于当前会话分析。")
-    key = setting("DEEPSEEK_API_KEY")
+    st.subheader("通义千问智能问答")
+    st.caption("提交的问题与公开资料会发送给 通义千问。县域上传文件仅用于当前会话分析。")
+    key = setting("DASHSCOPE_API_KEY") or setting("QWEN_API_KEY")
     if not key:
-        st.info("本次线上部署尚未启用 DeepSeek。可先使用下方离线知识库。")
+        st.info("本次线上部署尚未启用 通义千问。可先使用下方离线知识库。")
         return
     search_key = setting("BRAVE_SEARCH_API_KEY")
-    with st.form("deepseek"):
-        question = st.text_area("向 DeepSeek 提问", max_chars=300,
+    with st.form("qwen"):
+        question = st.text_area("向 通义千问 提问", max_chars=300,
                                 placeholder="例如，花江峡谷大桥通车后，公开报道记录了哪些变化？")
         include_web = st.checkbox("同时检索公开网页", disabled=not search_key,
                                   help="会把本次问题发送给网页搜索服务。需要配置 BRAVE_SEARCH_API_KEY。")
@@ -453,14 +453,14 @@ def ai_view():
         context = "\n".join(f"[{i}] {row['title']}：{row['summary']}"
                             for i, row in enumerate(sources, 1))
         try:
-            with st.spinner("DeepSeek 正在整理资料"):
-                answer = ask_deepseek(question.strip(), context, key)
-            st.session_state.deepseek_result = (answer, sources)
+            with st.spinner("通义千问 正在整理资料"):
+                answer = ask_qwen(question.strip(), context, key)
+            st.session_state.qwen_result = (answer, sources)
         except (requests.RequestException, ValueError, KeyError, IndexError) as error:
-            st.session_state.pop("deepseek_result", None)
+            st.session_state.pop("qwen_result", None)
             st.error(str(error) if isinstance(error, ValueError) and not isinstance(error, requests.RequestException)
-                     else "DeepSeek 暂时无法响应，请稍后再试。")
-    if result := st.session_state.get("deepseek_result"):
+                     else "通义千问 暂时无法响应，请稍后再试。")
+    if result := st.session_state.get("qwen_result"):
         answer, sources = result
         st.write(answer)
         with st.expander("资料编号与原文链接"):
